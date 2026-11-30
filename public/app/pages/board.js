@@ -29,11 +29,13 @@ export function BoardPage({ siteId }) {
   const dongs = dongsOf(boot);
   if (!dongs.length) return html`<div class="page"><${Header2} siteId=${siteId} boot=${boot} /><div class="card">아직 세대가 없습니다. 마스터가 세대 구성을 넣어야 합니다.</div></div>`;
   const dong = dongs.includes(sel.dong) ? sel.dong : dongs[0];
-  const procs = enabledProcs(boot);
   const role = siteRole(siteId);
   const mine = boot.data.me.process_ids;
-  const defaultProc = role === 'worker' ? (procs.find((p) => !mine.length || mine.includes(p.id))?.id || 'all') : 'all';
-  const processId = sel.processId && (sel.processId === 'all' || procs.some((p) => p.id === sel.processId)) ? sel.processId : defaultProc;
+  // 작업자는 자기 담당 공정만 본다
+  const procs = enabledProcs(boot).filter((p) => role !== 'worker' || mine.includes(p.id));
+  if (role === 'worker' && !procs.length) return html`<div class="page"><${Header2} siteId=${siteId} boot=${boot} /><div class="banner warn" role="alert"><b>아직 담당 공정이 없습니다.</b><br />현장소장에게 담당(예: 양중·설치) 지정을 요청하세요. 지정되면 여기에 내 공정 세대가 나옵니다.</div></div>`;
+  const defaultProc = role === 'worker' ? procs[0].id : 'all';
+  const processId = sel.processId && ((sel.processId === 'all' && role !== 'worker') || procs.some((p) => p.id === sel.processId)) ? sel.processId : defaultProc;
   const update = (patch) => {
     const v = { dong, processId, ...patch };
     setSel(v);
@@ -56,7 +58,7 @@ export function BoardPage({ siteId }) {
     ${search && results.length > 1 ? html`<div class="results">${results.slice(0, 20).map((u) => html`<button class="chip" onClick=${() => go(u)}>${u[1]}-${u[2]}</button>`)}</div>` : null}
     <div class="dongs">${dongs.map((d) => html`<button class=${d === dong ? 'on' : ''} onClick=${() => update({ dong: d })}>${d}동${gongguOf(boot, d) ? html`<small class="gg">${gongguOf(boot, d)}</small>` : null}</button>`)}</div>
     <${Tabs} value=${processId} onChange=${(v) => update({ processId: v })}
-      items=${[{ value: 'all', label: '전체' }, ...procs.map((p) => ({ value: p.id, label: p.name, sub: role !== 'master' && (!mine.length || mine.includes(p.id)) && role === 'worker' ? '내 담당' : '' }))]} />
+      items=${[...(role === 'worker' ? [] : [{ value: 'all', label: '전체' }]), ...procs.map((p) => ({ value: p.id, label: p.name }))]} />
     <${Legend} rest=${remaining(boot, map, dong, processId)} />
     <${Grid} boot=${boot} map=${map} dong=${dong} processId=${processId} onPick=${go} />
   </div>`;

@@ -234,7 +234,9 @@ function workerMayDoProcess(ctx, processId) {
   if (ctx.role !== 'worker') return;
   const m = memberOf(ctx.db, ctx.site.id, ctx.user.id);
   const ids = JSON.parse(m?.process_ids || '[]');
-  if (ids.length && !ids.includes(processId)) throw forbidden('담당 소공정이 아닙니다. 현장소장에게 담당 지정을 요청하세요.');
+  // 작업자는 지정된 담당 공정만 (지정이 없으면 아무 공정도 못 함)
+  if (!ids.length) throw forbidden('아직 담당 공정이 지정되지 않았습니다. 현장소장에게 담당(예: 양중·설치) 지정을 요청하세요.', 'no_process');
+  if (!ids.includes(processId)) throw forbidden('담당 공정이 아닙니다. 현장소장에게 담당 지정을 요청하세요.', 'not_my_process');
 }
 
 function dueFrom(ctx, due) {

@@ -3,7 +3,7 @@ import {
   html, useState, useEffect, useRef, Link, navigate, toast, Loading, ErrorBox, SyncBar, useAsync, Photo, openLightbox,
   StatusText, fmtTime, fmtDate, openSheet, confirmSheet, promptSheet, useBusy, qs, CacheNote, num1, daysSince, josa,
 } from '../ui.js';
-import { cachedGet, isNetErr } from '../lib/api.js';
+import { cachedGet, isNetErr, GET } from '../lib/api.js';
 import { enqueue, listOutbox } from '../lib/sync.js';
 import { kvGet, kvSet } from '../lib/idb.js';
 import { boardState, F, loadBoot, peekBoot } from '../lib/store.js';
@@ -90,11 +90,12 @@ function WorkView({ siteId, unitId, u, items, boot, onChange }) {
   const meId = boot.me.id;
   const mine = boot.me.process_ids;
   const role = siteRole(siteId);
-  const isMine = (pid) => role !== 'worker' || !mine.length || mine.includes(pid);
+  const isMine = (pid) => role !== 'worker' || mine.includes(pid);
   const pre = qs().p;
   // 나에게 온 보완 요청이 있는 공정을 먼저 연다, 없으면 아직 안 끝난 첫 공정
   const firstOpen = items.find((i) => isMine(i.process_id) && (i.flags & F.FIX) && i.fix?.status === 'open' && (!i.fix.target || i.fix.target === meId))
-    || items.find((i) => isMine(i.process_id) && i.status < 2 && !i.na) || items[0];
+    || items.find((i) => isMine(i.process_id) && i.status === 0 && !i.na && !seqLockItems(items, i, boot.site.seq_order || 'complete'))
+    || items.find((i) => isMine(i.process_id) && i.status < 2 && !i.na) || items.find((i) => isMine(i.process_id)) || items[0];
   const [pid, setPid] = useState(pre && items.some((i) => i.process_id === pre) ? pre : firstOpen?.process_id);
   const [draft, setDraft] = useState(null);
   const latest = useRef(null);
@@ -152,9 +153,17 @@ function WorkView({ siteId, unitId, u, items, boot, onChange }) {
       ...(onBehalf ? { worker_ids: d.coworkers } : { coworkers: d.coworkers }),
     });
     await saveDraft({ photos: [], coworkers: [] });
-    toast('완료를 폰에 보관했습니다. 전파가 되면 바로 보냅니다. 다음 세대로 이동해도 됩니다.', 'ok', 4000);
     window.dispatchEvent(new Event('dowon:queued'));
-    onChange();
+    // 이어서: 이 세대에 내 다음 공정이 남았으면 그쪽으로, 없으면 현황판으로 돌아가 다음 세대를 고른다
+    const next = items.find((i) => i.process_id !== cur.process_id && isMine(i.process_id) && i.status === 0 && !i.na && i.proc.ord > cur.proc.ord);
+    if (next) {
+      toast(`${cur.name} 완료 보관 → 이어서 ${next.name}`, 'ok', 3000);
+      setPid(next.process_id);
+      onChange();
+    } else {
+      toast(`${u[1]}-${u[2]} ${cur.name} 완료 보관. 다음 세대를 고르세요.`, 'ok', 3500);
+      navigate(`/s/${siteId}/board`);
+    }
   });
 
   const block = () => run(async () => {
@@ -183,7 +192,7 @@ function WorkView({ siteId, unitId, u, items, boot, onChange }) {
       <div class="now-t">${myFix ? myFix.content : `${myAllowed.reason} → ${myAllowed.allow_memo}`}</div>
       <div class="muted small">작업한 뒤 사진을 찍고 아래 「완료」를 눌러 주세요.</div>
     </div>` : null}
-    <div class="procs">${items.map((it) => html`<button class=${'proc' + (it.process_id === cur.process_id ? ' sel' : '')} onClick=${() => setPid(it.process_id)} key=${it.process_id}>
+    <div class="procs">${items.map((it) => html`<button class=${'proc' + (it.process_id === cur.process_id ? ' sel' : '') + (isMine(it.process_id) ? '' : ' other')} onClick=${() => setPid(it.process_id)} key=${it.process_id}>
       <div><b>${it.name}</b>${isMine(it.process_id) && role === 'worker' ? html`<small class="mine">내 담당</small>` : null}</div>
       <div class="r"><${StatusText} status=${it.status} na=${it.na} /><${Age} it=${it} />
         ${it.flags & F.FIX ? html`<small class="tx-fix">※ 보완 요청</small>` : null}
@@ -199,7 +208,7 @@ function WorkView({ siteId, unitId, u, items, boot, onChange }) {
       ${lock.status === 0 ? html`<button class="btn" onClick=${() => setPid(lock.process_id)}>${lock.name} 하러 가기</button>` : null}</div>` : null}
     ${cur.status === 1 && (cur.completed_by === meId || onBehalf) && !(cur.flags & F.FIX) ? html`<div class="row-center"><button class="link" onClick=${cancel}>잘못 올렸다면 「완료 취소」</button></div>` : null}
     ${cur.status === 2 ? html`<div class="card ok small">${josa(cur.name, '은', '는')} 확정되었습니다${cur.confirmation ? ` (${fmtDate(cur.confirmation.date)} · ${cur.confirmation.by})` : ''}. 하자·추가 작업은 작업지시로 받습니다.</div>` : null}
-    ${!isMine(cur.process_id) ? html`<div class="card small">담당 소공정이 아닙니다. 현장소장에게 담당 지정을 요청하세요.</div>` : null}
+    ${!isMine(cur.process_id) ? html`<div class="banner">${mine.length ? `${josa(cur.name, '은', '는')} 내 담당이 아니라 보기만 합니다.` : '아직 담당 공정이 없습니다. 현장소장에게 담당(예: 양중·설치) 지정을 요청하세요.'}</div>` : null}
     ${canAct ? html`
       ${shots.length ? html`<div class="shots">${shots.map((s) => html`<span class=${'shot' + (shotFilled(s) ? ' on' : '')}>${shotFilled(s) ? '●' : '○'} ${s}</span>`)}</div>` : null}
       <${CameraButton} siteId=${siteId} stampLines=${[`${u[1]}-${u[2]} · ${cur.name} · ${boot.me.name}`, boot.site.name]} label=${nextLabel}
@@ -271,6 +280,20 @@ function ManageView({ siteId, unitId, u, items, boot, detail, onChange }) {
   const readyItems = items.filter((i) => i.status === 1 && !(i.flags & F.FIX));
   const needDetail = () => { if (!detail) { toast('전파가 없어 이 세대 자료를 받지 못했습니다. 전파가 되는 곳에서 다시 열어 주세요.', 'warn', 5000); return true; } return false; };
   const done = (msg) => { toast(msg, 'ok'); window.dispatchEvent(new Event('dowon:queued')); setReview({ ...review, [cur.process_id]: [] }); onChange(); };
+  // 확정 뒤 이어서: 이 세대에 검수할 게 남았으면 그쪽, 처리 목록에서 왔으면 다음 검수 건으로 바로
+  const afterConfirm = async (msg, doneIds) => {
+    const rest = readyItems.filter((i) => !doneIds.includes(i.process_id));
+    if (rest.length) { done(`${msg} → 이어서 ${rest[0].name}`); setPid(rest[0].process_id); return; }
+    if (qs().from !== 'queue') { done(msg); return; }
+    window.dispatchEvent(new Event('dowon:queued'));
+    let next = null;
+    try {
+      const r = await GET(`/api/sites/${siteId}/queue?tab=review`);
+      next = (r.rows || []).find((x) => x.unit_id && x.unit_id !== unitId && !x.workorder_id);
+    } catch { /* 전파 없음 → 목록으로 */ }
+    if (next) { toast(`${msg} → 다음 ${next.unit} ${next.process}`, 'ok', 3000); navigate(`/s/${siteId}/u/${next.unit_id}?p=${next.process_id}&from=queue`); }
+    else { toast(`${msg} 검수할 것을 다 봤습니다.`, 'ok', 3500); navigate(`/s/${siteId}/queue/review`); }
+  };
 
   const confirm = () => run(async () => {
     if (needDetail()) return;
@@ -278,14 +301,14 @@ function ManageView({ siteId, unitId, u, items, boot, detail, onChange }) {
     const shares = await openSheet((close) => html`<${ConfirmSheet} title=${`${label} ${josa(cur.name, '을', '를')} 확정할까요?`} item=${cur} members=${members} reviewCount=${rv.length} close=${close} />`);
     if (!shares) return;
     await enqueue(siteId, 'confirm', { unit_id: unitId, process_id: cur.process_id, shares: shares.map((s) => ({ user_id: s.user_id, alloc: s.alloc === '' ? null : Number(s.alloc) })), review_photo_ids: rv });
-    done(`${cur.name} 확정을 보관했습니다.`);
+    await afterConfirm(`${cur.name} 확정 보관.`, [cur.process_id]);
   });
   const confirmAll = () => run(async () => {
     if (needDetail()) return;
     const res = await openSheet((close) => html`<${BulkSheet} title=${`${label} 한 번에 확정할까요?`} items=${readyItems} members=${members} close=${close} />`);
     if (!res) return;
     await enqueue(siteId, 'confirm_bulk', { unit_id: unitId, items: res, review_photo_ids: Object.values(review).flat() });
-    done(`${res.length}개 소공정 확정을 보관했습니다.`);
+    await afterConfirm(`${res.length}개 소공정 확정 보관.`, res.map((x) => x.process_id));
   });
   const fix = () => run(async () => {
     const r = await openSheet((close) => html`<${FixSheet} title=${`${label} ${cur.name} 보완 요청`} close=${close} />`);

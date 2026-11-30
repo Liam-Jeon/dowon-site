@@ -107,6 +107,10 @@ export function home(db, site, user, role) {
     .map((n) => ({ ...n, by: names.get(n.created_by) || '' }));
   const attendance = db.get('SELECT id,date,at,status,distance_m,note FROM attendance WHERE site_id=? AND user_id=? AND date=?', site.id, user.id, today) || null;
   const out = { today, attendance, todos, notices };
+  if (role === 'worker') {
+    const m = db.get("SELECT process_ids FROM members WHERE site_id=? AND user_id=? AND status='active'", site.id, user.id);
+    out.my_processes = JSON.parse(m?.process_ids || '[]').map((id) => procById.get(id)?.name).filter(Boolean);
+  }
   if (role === 'manager' || role === 'master') out.manager = managerCounts(db, site);
   if (role === 'manager') {
     const sent = woTracking(db, site, { createdBy: user.id });

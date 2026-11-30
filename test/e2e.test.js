@@ -71,7 +71,7 @@ test('작업자: 4자리 접속 → 현황판 → 사진 찍고 완료 → 서�
   const { page } = await open('작업자');
   await pinLogin(page, link('김작업'), '0201');
   await page.getByText('내 할 일').waitFor();
-  await page.getByText('공사현황판').first().click();
+  await page.locator('.tabbar a', { hasText: '현황판' }).click();
   await page.locator('.cell').first().waitFor();
   await completeUnit(page, '401');
   await page.waitForFunction(() => !document.querySelector('.syncbar'), null, { timeout: 15000 });
@@ -80,7 +80,7 @@ test('작업자: 4자리 접속 → 현황판 → 사진 찍고 완료 → 서�
 test('작업자: 갤러리에서 사진 고르기 → 「갤러리」 표시 → 완료', async () => {
   const { page } = await open('작업자-갤러리');
   await pinLogin(page, link('김작업'), '0201');
-  await page.getByText('공사현황판').first().click();
+  await page.locator('.tabbar a', { hasText: '현황판' }).click();
   await page.locator('.cell', { hasText: '601' }).first().click();
   await page.getByText('갤러리에서').waitFor();
   await page.locator('input[type=file][multiple]').setInputFiles([PHOTO, path.join(ROOT, 'scripts/demo-photos/kitchen-gray.jpg')]);
@@ -114,14 +114,13 @@ test('작업자: 전파 없이 완료 → 앱 다시 열어도 보관됨 → 전
 test('관리자: 처리 목록 → 배분 확인 후 확정, 작업지시 올리기', async () => {
   const { page } = await open('관리자');
   await pinLogin(page, link('박관리'), '0301');
-  await page.getByRole('button', { name: '관리' }).click();
-  await page.getByText('검수하러 가기').click();
+  await page.locator('.tile', { hasText: '검수 대기' }).click();
   await page.locator('.qrow', { hasText: '101-401' }).first().click();
   await page.locator('.actionbar .btn', { hasText: '확정' }).click();
   await page.locator('.alloc-sum.ok').waitFor();
   await page.locator('.sheet .btn.primary', { hasText: '확정' }).click();
-  await page.getByText('● 확정').first().waitFor({ timeout: 15000 });
-  await page.goto(page.url().replace(/\/u\/.*/, '/wo-new'));
+  await page.locator('.toast', { hasText: '확정 보관' }).first().waitFor({ timeout: 15000 });
+  await page.goto(page.url().replace(/\/(u|queue)\/.*/, '/wo-new'));
   await page.locator('textarea').fill('101동 3층 복도 자재 치우기');
   await page.getByRole('button', { name: '작업지시 올리기' }).click();
   await page.getByText('오늘 처리할 것').waitFor();
@@ -130,12 +129,12 @@ test('관리자: 처리 목록 → 배분 확인 후 확정, 작업지시 올리
 test('관리자: 작업지시 버튼이 바로 보이고, 작업자를 골라 대신 완료(관리자는 배분에서 빠짐)', async () => {
   const { page } = await open('관리자-대리');
   await pinLogin(page, link('박관리'), '0301');
-  await page.getByText('작업지시 올리기').first().waitFor();
-  await page.getByRole('button', { name: '작업', exact: true }).click();
-  await page.locator('.navcard', { hasText: '공사현황판' }).click();
+  await page.getByText('＋ 작업지시', { exact: true }).first().waitFor();
+  await page.locator('.tabbar a', { hasText: '현황판' }).click();
   await page.waitForURL(/\/board$/);
   await page.getByText('＋ 작업지시', { exact: true }).waitFor();
   await page.locator('.cell', { hasText: '602' }).first().click();
+  await page.getByRole('button', { name: '작업', exact: true }).click();
   await page.getByText('누가 작업했나요?').waitFor();
   await page.locator('input[type=file][capture]').setInputFiles(PHOTO);
   await page.getByText('한 장 더 (1장)').waitFor({ timeout: 15000 });

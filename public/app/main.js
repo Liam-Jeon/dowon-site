@@ -97,7 +97,7 @@ function App() {
   if ((m = r('/w/:siteId/settings'))) return html`<${W.SettingsPage} siteId=${m.siteId} key=${m.siteId} />`;
   if ((m = r('/w/:siteId/setup-units'))) return html`<${W.UnitsConfigPage} siteId=${m.siteId} key=${m.siteId} />`;
   if ((m = r('/w/:siteId/members'))) return html`<${W.MembersPage} siteId=${m.siteId} key=${m.siteId} />`;
-  if ((m = r('/w/:siteId/wo-new'))) return html`<${W.WebLayout} siteId=${m.siteId} active="inbox"><${WoNewPage} siteId=${m.siteId} web=${true} /></${W.WebLayout}>`;
+  if ((m = r('/w/:siteId/wo-new'))) return html`<${W.WebLayout} siteId=${m.siteId} active="wo-new"><${WoNewPage} siteId=${m.siteId} web=${true} /></${W.WebLayout}>`;
   if ((m = r('/w/:siteId/notice-new'))) return html`<${W.WebLayout} siteId=${m.siteId} active="attendance"><${NoticeNewPage} siteId=${m.siteId} web=${true} /></${W.WebLayout}>`;
   return html`<div class="page"><div class="card">없는 화면입니다. <a href="/">처음으로</a></div></div>`;
 }

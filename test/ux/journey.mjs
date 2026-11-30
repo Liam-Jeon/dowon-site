@@ -120,20 +120,29 @@ try {
       P[name] = p;
     });
   }
-  await step('마스터: 가입 요청 3명 버튼 한 번씩 승인 (희망 권한대로)', async () => {
+  await step('마스터: 가입 요청 승인 — 작업자는 담당 공정을 꼭 골라야 승인됨', async () => {
     await master.goto(`${B}/w/${sid}/members`);
     for (const [name, , wish] of people) {
-      await master.locator('.joinreq', { hasText: name }).locator('button', { hasText: { worker: '작업자로 승인', manager: '현장소장으로 승인' }[wish] }).click();
+      await master.locator('.joinreq', { hasText: name }).getByRole('button', { name: '승인', exact: true }).click();
+      const ok = master.locator('.sheet .btn.primary');
+      if (wish === 'worker') {
+        if (!(await ok.isDisabled())) throw new Error('담당 공정 없이 승인 버튼이 눌림');
+        const chips = master.locator('.sheet .chip');
+        if (name === '김작업') { for (let i = 0; i < await chips.count(); i++) await chips.nth(i).click(); }
+        else await chips.filter({ hasText: '양중' }).click();
+      }
+      await ok.click();
+      await master.locator('.sheet').waitFor({ state: 'detached' });
       await master.waitForTimeout(600);
     }
     for (const [name] of people) await master.locator('tr', { hasText: name }).waitFor();
   });
-  await step('이작업 담당 소공정을 설치만으로 지정', async () => {
-    await master.locator('.tabs >> text=구성원').first().click();
-    await master.locator('tr', { hasText: '이작업' }).getByRole('button', { name: '수정' }).click();
-    for (const pr of ['설치']) await master.locator('.sheet .chip', { hasText: pr }).click();
+  await step('이작업 담당을 「담당」 칸에서 바로 설치로 바꾸기', async () => {
+    await master.locator('tr', { hasText: '이작업' }).locator('.linkbtn').click();
+    await master.locator('.sheet .chip', { hasText: '양중' }).click();
+    await master.locator('.sheet .chip', { hasText: '설치' }).click();
     await master.locator('.sheet .btn.primary', { hasText: '저장' }).click();
-    await master.waitForTimeout(500);
+    await master.locator('tr', { hasText: '이작업' }).locator('.linkbtn', { hasText: '설치' }).waitFor();
   });
   const K = P['김작업']; const L = P['이작업']; const M = P['박소장'];
   await step('승인 후 각자 폰에 현장이 바로 나타남', async () => {
@@ -144,7 +153,7 @@ try {
   });
   let unitUrl;
   await step('김작업: 101-101 양중 사진 찍고 완료', async () => {
-    await K.locator('.navcard', { hasText: '공사현황판' }).click();
+    await K.locator('.tabbar a', { hasText: '현황판' }).click();
     await K.locator('.cell', { hasText: '101' }).first().click();
     unitUrl = K.url();
     await shootAndComplete(K, 1);

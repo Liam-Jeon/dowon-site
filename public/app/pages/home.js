@@ -10,7 +10,7 @@ import { loadBoot, peekBoot } from '../lib/store.js';
 import { SentWorkorders } from '../components/wotrack.js';
 
 export function getMode(siteId) {
-  try { return localStorage.getItem(`mode:${siteId}`) || 'work'; } catch { return 'work'; }
+  try { return localStorage.getItem(`mode:${siteId}`) || 'manage'; } catch { return 'manage'; }
 }
 export function setMode(siteId, m) {
   try { localStorage.setItem(`mode:${siteId}`, m); } catch { /* 사생활 보호 모드 */ }
@@ -30,7 +30,6 @@ export function getPosition(timeout = 10000) {
 export function HomePage({ siteId }) {
   const role = siteRole(siteId);
   const isManager = role === 'manager';
-  const [mode, setModeS] = useState(isManager ? getMode(siteId) : 'work');
   const q = useAsync(async () => {
     const [home, out] = await Promise.all([cachedGet(`home:${siteId}`, `/api/sites/${siteId}/home`), listOutbox(siteId)]);
     loadBoot(siteId).catch(() => {}); // 현황판 자료를 미리 받아 둔다(오프라인 대비)
@@ -50,7 +49,6 @@ export function HomePage({ siteId }) {
   const out = q.data.out;
   const me = getMe();
   const site = me?.sites?.find((s) => s.id === siteId);
-  const switchMode = (m) => { setMode(siteId, m); setModeS(m); };
   return html`<div class="page home">
     <${SyncBar} siteId=${siteId} />
     <header class="top">
@@ -61,17 +59,12 @@ export function HomePage({ siteId }) {
       </div></div>
     </header>
     <${CacheNote} res=${q.data} />
-    ${isManager ? html`<div class="seg">
-      <button class=${mode === 'work' ? 'on' : ''} onClick=${() => switchMode('work')}>작업</button>
-      <button class=${mode === 'manage' ? 'on' : ''} onClick=${() => switchMode('manage')}>관리</button>
-    </div>` : null}
     <${Checkin} siteId=${siteId} att=${data.attendance} out=${out} onDone=${() => q.reload(true)} />
-    ${isManager ? html`<${Link} class="btn big block wo-btn" to=${`/s/${siteId}/wo-new`}>＋ 작업지시 올리기</${Link}>` : null}
-    ${isManager ? html`<${SentWorkorders} siteId=${siteId} data=${data.wo_sent} />` : null}
-    ${isManager ? html`<${Directives} siteId=${siteId} list=${data.directives || []} onDone=${() => q.reload(true)} />` : null}
-    ${isManager ? html`<${Link} class="navcard" to=${`/s/${siteId}/stats`}><b>현황·통계</b><span>총 세대 · 타입별·동별 완료/잔여</span></${Link}>` : null}
     <${NoticeGate} siteId=${siteId} notices=${data.notices} att=${data.attendance} out=${out} onAck=${() => q.reload(true)} />
-    ${mode === 'manage' && isManager ? html`<${ManagerMain} siteId=${siteId} counts=${data.manager} />` : html`<${WorkerMain} siteId=${siteId} data=${data} out=${out} />`}
+    ${isManager ? html`<${ManagerMain} siteId=${siteId} counts=${data.manager} />
+      <${Directives} siteId=${siteId} list=${data.directives || []} onDone=${() => q.reload(true)} />
+      <${SentWorkorders} siteId=${siteId} data=${data.wo_sent} />` : null}
+    <${WorkerMain} siteId=${siteId} data=${data} out=${out} manager=${isManager} />
     <${Notices} siteId=${siteId} notices=${data.notices} />
     <footer class="foot">
       <${Link} to=${`/s/${siteId}/sync`}>폰 보관함</${Link}> ·
@@ -157,9 +150,12 @@ function WorkerMain({ siteId, data, out }) {
   const after = (k, t) => (doneAt.get(k) || 0) > (t.at || 0);
   const todos = data.todos.filter((t) => !(t.unit_id && t.process_id && !t.workorder_id && after(`u|${t.unit_id}|${t.process_id}`, t)) && !(t.workorder_id && after(`w|${t.workorder_id}`, t)));
   const label = { fix: '보완 요청', allowed: '작업 가능', wo: '작업지시' };
+  const mp = data.my_processes;
   return html`
+    ${mp && !mp.length ? html`<div class="banner warn" role="alert"><b>아직 담당 공정이 없습니다.</b><br />현장소장이 담당(예: 양중·설치)을 정해 줘야 작업을 올릴 수 있습니다.</div>` : null}
+    ${mp?.length ? html`<div class="my-procs"><span class="muted small">내 담당</span> ${mp.map((n) => html`<span class="chip static">${n}</span>`)}</div>` : null}
     <section><h2>내 할 일 <span class="cnt">${todos.length}</span></h2>
-      ${todos.length === 0 ? html`<div class="muted small">새 할 일이 없습니다. 세대 작업은 공사현황판에서 시작합니다.</div>` : null}
+      ${todos.length === 0 ? html`<div class="muted small">새 할 일이 없습니다. 아래 「현황판」에서 세대를 골라 시작하세요.</div>` : null}
       ${todos.map((t) => html`<${Link} class=${'todo ' + t.kind + (t.urgent ? ' urgent' : '')} key=${t.kind + t.id}
           to=${t.workorder_id ? `/s/${siteId}/wo/${t.workorder_id}` : `/s/${siteId}/u/${t.unit_id}?p=${t.process_id}`}>
         <div class="todo-h"><b>${label[t.kind]}</b>${t.is_new ? html`<span class="new">새</span>` : null}${t.urgent ? html`<span class="urgent-b">긴급</span>` : null}
@@ -168,9 +164,7 @@ function WorkerMain({ siteId, data, out }) {
         <div class="todo-t">${t.kind === 'allowed' ? `${t.reason} → ${t.text}` : t.text}</div>
         <div class="todo-age">${t.by} · ${daysSince(t.at) === 0 ? '오늘' : `${daysSince(t.at)}일 지남`}</div>
       </${Link}>`)}
-    </section>
-    <${Link} class="navcard" to=${`/s/${siteId}/board`}><b>공사현황판</b><span>동 → 세대</span></${Link}>
-    <${Link} class="navcard" to=${`/s/${siteId}/records`}><b>내 작업 기록</b><span>확정 수량 · 검수 대기</span></${Link}>`;
+    </section>`;
 }
 
 // 관리자(본사)가 보낸 전달사항: 안 읽은 것 먼저, 「확인했습니다」 + 답장
@@ -200,7 +194,7 @@ function Directives({ siteId, list, onDone }) {
 function ManagerMain({ siteId, counts }) {
   const [busy, run] = useBusy();
   if (!counts) return null;
-  const tile = (label, n, tab, warn) => html`<${Link} class=${'tile' + (warn && n ? ' warn' : '')} to=${`/s/${siteId}/queue/${tab}`}><span>${label}</span><b>${n}</b></${Link}>`;
+  const tile = (label, n, tab, warn) => (!n && tab !== 'review' ? null : html`<${Link} class=${'tile' + (warn && n ? ' warn' : '')} to=${`/s/${siteId}/queue/${tab}`}><span>${label}</span><b>${n}</b></${Link}>`);
   const setLoc = () => run(async () => {
     const pos = await getPosition(15000);
     if (!pos) { toast('위치를 읽지 못했습니다. 위치 권한을 허용해 주세요.', 'bad'); return; }
@@ -220,16 +214,15 @@ function ManagerMain({ siteId, counts }) {
         ${counts.join_pending ? tile('가입 요청', counts.join_pending, 'join', true) : null}
       </div>
     </section>
-    <${Link} class="navcard" to=${`/s/${siteId}/board`}><b>공사현황판</b><span>세대를 골라 검수·지시</span></${Link}>
-    <div class="card"><div class="row-between"><b>진행 중인 지시</b><b>${counts.fix_open + counts.allowed_open + counts.wo_open}</b></div>
-      <div class="muted small">보완 요청 ${counts.fix_open} · 작업 가능 ${counts.allowed_open} · 작업지시 ${counts.wo_open}</div></div>
     <div class="card"><b>오늘 현장</b>
       <div class="kv"><span>출근</span><b>승인 ${counts.today_attendance} · 신청 ${counts.today_attendance_pending}</b></div>
-      <div class="kv"><span>오늘 완료</span><b>${counts.today_complete}</b></div>
-      <div class="kv"><span>오늘 확정</span><b>${counts.today_confirm}</b></div>
+      <div class="kv"><span>완료 / 확정</span><b>${counts.today_complete} / ${counts.today_confirm}</b></div>
+      <div class="kv"><span>진행 중인 지시</span><b>${counts.fix_open + counts.allowed_open + counts.wo_open}</b></div>
+      <div class="muted small">보완 요청 ${counts.fix_open} · 작업 가능 ${counts.allowed_open} · 작업지시 ${counts.wo_open}</div></div>
+    <div class="actions2">
+      <${Link} class="btn big primary" to=${`/s/${siteId}/wo-new`}>＋ 작업지시</${Link}>
+      <${Link} class="btn big" to=${`/s/${siteId}/notice-new`}>공지 올리기</${Link}>
     </div>
-    <${Link} class="btn big primary block" to=${`/s/${siteId}/queue/review`}>검수하러 가기</${Link}>
-    <${Link} class="btn big block" to=${`/s/${siteId}/notice-new`}>공지 올리기</${Link}>
     <div class="row-center small">
       <${Link} to=${`/w/${siteId}/dashboard`}>PC 화면으로 보기 (현장 대시보드)</${Link}> ·
       <a href="#" onClick=${(e) => { e.preventDefault(); setLoc(); }}>${busy ? '위치 확인 중…' : '지금 위치를 현장 위치로 등록'}</a>

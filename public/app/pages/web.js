@@ -10,7 +10,7 @@ import { Grid, Legend, dongsOf, enabledProcs, searchUnits, gongguOf } from '../c
 import { ConfirmSheet, FixSheet } from './unit.js';
 import { getMe, siteRole, refreshMe } from '../session.js';
 import { logout } from './home.js';
-import { JoinRequests } from '../components/members.js';
+import { JoinRequests, editProcesses } from '../components/members.js';
 import { AssigneeChips, FlagBadge, SummaryLine, WO_FILTERS, filterWo, countWo } from '../components/wotrack.js';
 
 async function act(siteId, type, payload, okMsg) {
@@ -29,13 +29,19 @@ export function WebLayout({ siteId, active, children }) {
   const me = getMe();
   const role = siteRole(siteId);
   const site = me?.sites?.find((s) => s.id === siteId);
-  const nav = [
-    ['dashboard', '대시보드'], ['stats', '현황·통계'], ['units', '세대 현황'], ['inbox', '처리함'],
-    ...(role === 'manager' ? [['wo-new', '＋ 작업지시 올리기']] : []),
-    ['directives', role === 'manager' ? '관리자 전달사항' : '전달사항'], ['attendance', '출근·공지'], ['album', '사진 앨범'],
-    ...(role === 'master' ? [['contract', '시공비 정산'], ['payroll', '인건비와 데이터'], ['settings', '현장 설정'], ['setup-units', '세대 구성·물량'], ['members', '구성원과 단가']]
-      : role === 'manager' ? [['members', '구성원·가입 요청']] : []),
+  // 비슷한 화면은 한 메뉴로 묶고, 묶인 화면은 위쪽 작은 탭으로 오간다
+  const groups = [
+    ['dashboard', '대시보드', [['dashboard', '요약'], ['stats', '현황·통계']]],
+    ['units', '세대 현황', [['units', '세대 현황']]],
+    ['inbox', '처리함', [['inbox', '처리함'], ...(role === 'manager' ? [['wo-new', '＋ 작업지시']] : [])]],
+    ['talk', '소통', [['directives', '전달사항'], ['attendance', '출근·공지']]],
+    ['album', '사진', [['album', '사진 앨범']]],
+    ...(role === 'master' ? [['money', '정산', [['contract', '시공비'], ['payroll', '인건비·데이터']]]] : []),
+    ...(role === 'master' ? [['setup', '설정', [['settings', '현장·공정'], ['setup-units', '세대·물량'], ['members', '구성원·단가']]]]
+      : role === 'manager' ? [['setup', '구성원', [['members', '구성원·가입 요청']]]] : []),
   ];
+  const curGroup = groups.find((g) => g[2].some(([k]) => k === active)) || groups[0];
+  const badge = (k) => (k === 'members' && site?.join_pending ? html` <b class="nav-badge">${site.join_pending}</b>` : null);
   return html`<div class="web">
     <aside class="side">
       <div class="brand">DOWON 현장관리</div>
@@ -43,7 +49,7 @@ export function WebLayout({ siteId, active, children }) {
       <select class="site-sel" aria-label="현장 고르기" value=${siteId} onChange=${(e) => navigate(`/w/${e.target.value}/dashboard`)}>
         ${(me?.sites || []).filter((s) => s.role !== 'worker').map((s) => html`<option value=${s.id}>${s.name}</option>`)}
       </select>
-      <nav>${nav.map(([k, t]) => html`<${Link} class=${active === k ? 'on' : ''} to=${`/w/${siteId}/${k}`}>${t}${k === 'members' && site?.join_pending ? html` <b class="nav-badge">${site.join_pending}</b>` : null}</${Link}>`)}</nav>
+      <nav>${groups.map(([g, t, subs]) => html`<${Link} class=${curGroup[0] === g ? 'on' : ''} aria-current=${curGroup[0] === g ? 'page' : null} to=${`/w/${siteId}/${subs[0][0]}`}>${t}${subs.map(([k]) => badge(k))}</${Link}>`)}</nav>
       <div class="side-foot">
         ${role === 'manager' ? html`<${Link} to=${`/s/${siteId}`}>폰 화면</${Link}>` : null}
         ${role === 'admin' ? html`<span class="muted small">관리자는 보기·전달사항·공지만 합니다</span>` : null}
@@ -52,7 +58,9 @@ export function WebLayout({ siteId, active, children }) {
         <div class="muted small">${me?.user?.name} · ${ROLE_LABEL[role] || ''}</div>
       </div>
     </aside>
-    <main class="main"><div class="crumb">현장 운영 · ${site?.name || ''}</div>${children}</main>
+    <main class="main"><div class="crumb">${site?.name || ''}</div>
+      ${curGroup[2].length > 1 ? html`<nav class="subnav" aria-label=${curGroup[1]}>${curGroup[2].map(([k, t]) => html`<${Link} class=${active === k ? 'on' : ''} aria-current=${active === k ? 'page' : null} to=${`/w/${siteId}/${k}`}>${t}${badge(k)}</${Link}>`)}</nav>` : null}
+      ${children}</main>
   </div>`;
 }
 
@@ -814,7 +822,7 @@ function UnitEditSheet({ u, processes, qmap, naSet, close }) {
 export function MembersPage({ siteId }) {
   const role = siteRole(siteId);
   const isMaster = role === 'master';
-  const q = useAsync(() => Promise.all([GET(`/api/sites/${siteId}/members?all=1`), isMaster ? GET(`/api/sites/${siteId}/settings`) : Promise.resolve({ processes: [] })]).then(([m, s]) => ({ ...m, processes: s.processes, basis: s.site?.pay_basis })), [siteId]);
+  const q = useAsync(() => Promise.all([GET(`/api/sites/${siteId}/members?all=1`), GET(`/api/sites/${siteId}/settings`)]).then(([m, s]) => ({ ...m, processes: s.processes, basis: s.site?.pay_basis })), [siteId]);
   const [nf, setNf] = useState({ name: '', phone: '', role: 'worker', process_ids: [] });
   const [tab, setTab] = useState(null);
   const [busy, run] = useBusy();
@@ -828,6 +836,15 @@ export function MembersPage({ siteId }) {
   const link = (m) => `${location.origin}/i/${m.invite_token}`;
   const reload = () => { q.reload(true); refreshMe().catch(() => {}); };
   const canTouch = (m) => isMaster || m.role === 'worker';
+  const enabledProcs = processes.filter((p) => p.enabled);
+  const unassigned = active.filter((m) => m.role === 'worker' && !m.process_ids.length);
+  const setProcs = (m) => run(async () => {
+    const pids = await editProcesses(siteId, m, enabledProcs);
+    if (!pids) return;
+    await PUT(`/api/sites/${siteId}/members/${m.id}`, { process_ids: pids });
+    toast(`${m.name} 님 담당: ${pids.map(pname).join('·')}`, 'ok');
+    reload();
+  });
   const add = () => run(async () => {
     await POST(`/api/sites/${siteId}/members`, nf);
     toast(`${nf.name} 님을 추가했습니다. 「링크 복사」로 개인 초대 링크를 전달하거나, 본인이 회원가입하면 바로 이어집니다.`, 'ok', 5000);
@@ -867,7 +884,8 @@ export function MembersPage({ siteId }) {
       <p class="muted small">이 링크(또는 코드)를 단톡방에 올리면, 각자 회원가입하고 「참여 요청」을 보냅니다. 여기 「가입 요청」에서 버튼 한 번으로 승인하세요.${isMaster ? html` 링크가 밖으로 퍼졌으면 <a href="#" onClick=${(e) => { e.preventDefault(); run(async () => { if (!(await confirmSheet({ title: '현장 코드를 새로 만들까요?', body: '예전 코드와 가입 링크는 더 이상 쓸 수 없습니다. 이미 들어온 사람은 그대로입니다.', ok: '새로 만들기' }))) return; await POST(`/api/sites/${siteId}/join-code`); q.reload(true); }); }}>코드 새로 만들기</a>.` : ''}</p></section>` : null}
     <${Tabs} value=${cur} onChange=${setTab} items=${tabs} />
     ${cur === 'pending' ? html`<${JoinRequests} siteId=${siteId} role=${role} rows=${pending} busy=${busy} run=${run} onDone=${reload} />
-      <p class="muted small">${isMaster ? '희망 권한 버튼이 진하게 표시됩니다. 다른 권한으로 승인해도 됩니다. 승인 뒤 「구성원」에서 담당 소공정·단가를 바꿀 수 있습니다.' : '현장소장은 작업자로만 승인합니다. 다른 권한은 마스터가 정합니다.'}</p>` : null}
+      <p class="muted small">「승인」을 누르면 ${isMaster ? '권한과 ' : ''}담당 공정(예: 양중·설치)을 고릅니다. 작업자는 고른 공정만 할 수 있습니다.</p>` : null}
+    ${cur === 'members' && unassigned.length ? html`<div class="banner warn" role="alert"><b>담당 미지정 ${unassigned.length}명</b> — ${unassigned.map((m) => m.name).join(', ')}. 담당 공정을 정해야 작업할 수 있습니다.</div>` : null}
     ${cur === 'members' ? html`
     ${isMaster ? html`<section class="card"><h2>직접 추가</h2>
       <div class="form-grid">
@@ -875,19 +893,19 @@ export function MembersPage({ siteId }) {
         <label class="field"><span>전화번호</span><input type="tel" value=${nf.phone} onInput=${(e) => setNf({ ...nf, phone: e.target.value })} placeholder="010-0000-0000" /></label>
         <label class="field"><span>권한</span><select value=${nf.role} onChange=${(e) => setNf({ ...nf, role: e.target.value })}><option value="worker">작업자</option><option value="manager">현장소장</option><option value="admin">관리자 (본사)</option></select></label>
       </div>
-      ${nf.role === 'worker' ? html`<div class="field"><span>담당 소공정 (안 고르면 전부)</span><div class="chips">${processes.map((p) => html`<button type="button" class=${'chip' + (nf.process_ids.includes(p.id) ? ' on' : '')} onClick=${() => setNf({ ...nf, process_ids: nf.process_ids.includes(p.id) ? nf.process_ids.filter((x) => x !== p.id) : [...nf.process_ids, p.id] })}>${p.name}</button>`)}</div></div>` : null}
-      <button class="btn primary" disabled=${busy || !nf.name || !nf.phone} onClick=${add}>추가</button>
+      ${nf.role === 'worker' ? html`<div class="field"><span>담당 공정 (하나 이상)</span><div class="chips">${enabledProcs.map((p) => html`<button type="button" class=${'chip' + (nf.process_ids.includes(p.id) ? ' on' : '')} onClick=${() => setNf({ ...nf, process_ids: nf.process_ids.includes(p.id) ? nf.process_ids.filter((x) => x !== p.id) : [...nf.process_ids, p.id] })}>${p.name}</button>`)}</div></div>` : null}
+      <button class="btn primary" disabled=${busy || !nf.name || !nf.phone || (nf.role === 'worker' && !nf.process_ids.length)} onClick=${add}>추가</button>
     </section>` : null}
-    <div class="tbl-scroll" tabindex="0" role="region" aria-label="표 (옆으로 밀어 보기)"><table tabindex="0" class="tbl"><thead><tr><th>이름</th><th>전화</th><th>권한</th>${isMaster ? html`<th>담당 소공정</th><th>단가</th>` : null}<th>확정</th><th /></tr></thead><tbody>
+    <div class="tbl-scroll" tabindex="0" role="region" aria-label="표 (옆으로 밀어 보기)"><table tabindex="0" class="tbl"><thead><tr><th>이름</th><th>전화</th><th>권한</th><th>담당</th>${isMaster ? html`<th>단가</th>` : null}<th>확정</th><th /></tr></thead><tbody>
       ${active.map((m) => html`<tr><td><b>${m.name}</b>${m.has_account ? html` <span class="tag-ok">회원</span>` : null}${m.locked ? html` <span class="tx-bad small">잠김</span>` : null}${m.disabled ? html` <span class="tx-bad small">정지</span>` : null}</td><td>${m.phone}</td>
         <td>${isMaster ? html`<select class="role-sel" aria-label=${`${m.name} 권한`} value=${m.role} disabled=${busy} onChange=${(e) => setRole(m, e.target.value)}><option value="worker">작업자</option><option value="manager">현장소장</option><option value="admin">관리자(본사)</option></select>` : ROLE_LABEL[m.role]}</td>
-        ${isMaster ? html`<td class="small">${m.role !== 'worker' ? (m.role === 'admin' ? '-' : '모든 소공정') : m.process_ids.length ? m.process_ids.map(pname).join(', ') : '전부'}</td>
-        <td class="small">${Object.keys(m.prices || {}).length ? Object.entries(m.prices).map(([pid, v]) => `${pname(pid)} ${won(v)}`).join(', ') : '기본'}</td>` : null}
+        <td class="small">${m.role !== 'worker' ? (m.role === 'admin' ? '-' : '모든 공정') : html`<button class=${'linkbtn' + (m.process_ids.length ? '' : ' tx-bad')} disabled=${busy} onClick=${() => setProcs(m)}>${m.process_ids.length ? m.process_ids.map(pname).join(', ') : '미지정 — 정하기'}</button>`}</td>
+        ${isMaster ? html`<td class="small">${Object.keys(m.prices || {}).length ? Object.entries(m.prices).map(([pid, v]) => `${pname(pid)} ${won(v)}`).join(', ') : '기본'}</td>` : null}
         <td>${m.confirmed}</td>
         <td class="btns nowrap-btns">${isMaster ? html`<button class="btn sm" onClick=${() => edit(m)}>수정</button><button class="btn sm" title="개인 초대 링크 (전화번호 뒤 4자리로 접속)" onClick=${() => copyText(link(m))}>초대 링크</button>` : null}${m.locked && isMaster ? html`<button class="btn sm" onClick=${() => update(m, { unlock: true }, '잠금을 풀었습니다.')}>잠금 해제</button>` : null}${isMaster ? html`<button class="btn sm ghost" title="폰을 바꿨거나 링크가 남에게 넘어갔을 때" onClick=${() => relink(m)}>링크 새로</button>` : null}
           ${canTouch(m) ? html`<button class="btn sm danger-outline" disabled=${busy} onClick=${() => remove(m)}>빼기</button>` : null}</td></tr>`)}
     </tbody></table></div>
-    <p class="muted small">${isMaster ? '권한은 표에서 바로 바꿉니다. 작업자는 지정된 소공정만 완료를 올릴 수 있습니다. 단가는 소공정 기본 단가를 쓰고 예외만 「수정」에서 적습니다.' : '현장소장은 작업자만 빼거나 다시 넣을 수 있습니다. 권한 변경은 마스터에게 요청하세요.'}</p>` : null}
+    <p class="muted small">${isMaster ? '권한은 표에서 바로 바꿉니다. 「담당」을 누르면 작업자의 담당 공정을 바꿉니다. 단가는 공정 기본 단가를 쓰고 예외만 「수정」에서 적습니다.' : '「담당」을 누르면 작업자의 담당 공정을 바꿉니다. 권한 변경은 마스터에게 요청하세요.'}</p>` : null}
     ${cur === 'removed' ? html`<div class="tbl-scroll" tabindex="0" role="region" aria-label="표 (옆으로 밀어 보기)"><table tabindex="0" class="tbl"><thead><tr><th>이름</th><th>전화</th><th>예전 권한</th><th>뺀 날 / 거절한 날</th><th>확정</th><th /></tr></thead><tbody>
       ${removed.map((m) => html`<tr><td><b>${m.name}</b></td><td>${m.phone}</td><td>${ROLE_LABEL[m.role]}</td><td>${fmtTime(m.status_at)}</td><td>${m.confirmed}</td>
         <td class="btns">${canTouch(m) ? html`<button class="btn sm primary" disabled=${busy} onClick=${() => update(m, { status: 'active' }, `${m.name} 님을 다시 넣었습니다.`)}>다시 넣기</button>` : html`<span class="muted small">마스터만</span>`}</td></tr>`)}
@@ -904,11 +922,11 @@ function MemberSheet({ m, processes, basis, close }) {
       <label class="field"><span>전화번호</span><input value=${f.phone} onInput=${(e) => setF({ ...f, phone: e.target.value })} /></label>
       <label class="field"><span>권한</span><select value=${f.role} onChange=${(e) => setF({ ...f, role: e.target.value })}><option value="worker">작업자</option><option value="manager">현장소장</option><option value="admin">관리자 (본사)</option></select></label>
     </div>
-    <div class="field"><span>담당 소공정 (안 고르면 전부)</span><div class="chips">${processes.map((p) => html`<button type="button" class=${'chip' + (f.process_ids.includes(p.id) ? ' on' : '')} onClick=${() => setF({ ...f, process_ids: f.process_ids.includes(p.id) ? f.process_ids.filter((x) => x !== p.id) : [...f.process_ids, p.id] })}>${p.name}</button>`)}</div></div>
+    ${f.role === 'worker' ? html`<div class="field"><span>담당 공정 (하나 이상)</span><div class="chips">${processes.filter((p) => p.enabled).map((p) => html`<button type="button" class=${'chip' + (f.process_ids.includes(p.id) ? ' on' : '')} onClick=${() => setF({ ...f, process_ids: f.process_ids.includes(p.id) ? f.process_ids.filter((x) => x !== p.id) : [...f.process_ids, p.id] })}>${p.name}</button>`)}</div></div>` : null}
     <h4>예외 단가 (비우면 소공정 기본 단가)</h4>
     ${processes.map((p) => html`<div class="alloc-row"><span>${p.name}</span><input type="number" min="0" value=${f.prices[p.id]} placeholder=${p.base_price === null ? '미등록' : String(p.base_price)} onInput=${(e) => setF({ ...f, prices: { ...f.prices, [p.id]: e.target.value } })} /><span class="u">원/${basis === 'unit' ? '세대' : p.unit}</span></div>`)}
     <p class="muted small">전화번호를 바꾸면 로그인 4자리도 바뀝니다.</p>
-    <div class="sheet-actions"><button class="btn big primary" onClick=${() => close({ ...f, prices: Object.fromEntries(Object.entries(f.prices).map(([k, v]) => [k, v === '' ? null : +v])) })}>저장</button><button class="btn big ghost" onClick=${() => close(null)}>돌아가기</button></div>`;
+    <div class="sheet-actions"><button class="btn big primary" disabled=${f.role === 'worker' && !f.process_ids.length} onClick=${() => close({ ...f, prices: Object.fromEntries(Object.entries(f.prices).map(([k, v]) => [k, v === '' ? null : +v])) })}>저장</button><button class="btn big ghost" onClick=${() => close(null)}>돌아가기</button></div>`;
 }
 
 export { F };

@@ -1086,6 +1086,17 @@ export function createApp({ db, store, backup, config = {} }) {
     const log = (action, extra = {}) => appendEvent(db, { site_id: site.id, type: 'settings', actor_id: req.user.id, payload: { action, member: m.id, user: m.user_id, ...extra }, source: 'web' });
     if (role === 'manager') {
       // 현장소장: 가입 요청은 작업자로만 승인·거절, 작업자는 빼기·다시 넣기만 (권한 변경은 마스터)
+      // 작업자 담당 공정 바꾸기 (현장소장도 가능)
+      if (!b.status && Array.isArray(b.process_ids)) {
+        if (m.role !== 'worker' || m.status !== 'active') throw forbidden('현장소장은 작업자의 담당 공정만 바꿀 수 있습니다.');
+        const valid = new Set(db.all('SELECT id FROM processes WHERE site_id=?', site.id).map((r) => r.id));
+        const pids = [...new Set(b.process_ids.map(String))].filter((x) => valid.has(x));
+        db.tx(() => {
+          db.run('UPDATE members SET process_ids=? WHERE id=?', JSON.stringify(pids), m.id);
+          log('member_process', { process_ids: pids });
+        });
+        return res.json({ ok: true });
+      }
       const st = b.status;
       if (!['active', 'removed'].includes(st) || b.role && b.role !== 'worker') throw forbidden('현장소장은 작업자 승인·빼기만 할 수 있습니다. 권한 변경은 마스터에게 요청하세요.');
       if (m.status === 'active' && m.role !== 'worker') throw forbidden('현장소장은 작업자만 뺄 수 있습니다.');
