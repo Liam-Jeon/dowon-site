@@ -115,9 +115,12 @@ chmod +x /usr/local/bin/dowon-update
 
 say "7/7 방화벽 80·443 열기"
 # 오라클 우분투 이미지는 iptables 가 기본으로 막고 있다
-for p in 80 443; do
-  iptables -C INPUT -p tcp -m state --state NEW --dport "$p" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp -m state --state NEW --dport "$p" -j ACCEPT
-done
+# (구글 클라우드 데비안·우분투에는 iptables 가 없거나 막지 않으므로 있을 때만)
+if command -v iptables >/dev/null; then
+  for p in 80 443; do
+    iptables -C INPUT -p tcp -m state --state NEW --dport "$p" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp -m state --state NEW --dport "$p" -j ACCEPT || true
+  done
+fi
 if command -v netfilter-persistent >/dev/null; then netfilter-persistent save >/dev/null 2>&1 || true; fi
 if command -v ufw >/dev/null && ufw status | grep -q active; then ufw allow 80/tcp; ufw allow 443/tcp; fi
 
