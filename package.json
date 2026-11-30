@@ -1,0 +1,35 @@
+{
+  "name": "dowon-site",
+  "version": "1.0.0",
+  "description": "DOWON 현장관리 - 마감공사 현장의 완료·검수·인건비 근거 기록 웹앱",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test test/api.test.js",
+    "test:e2e": "node --test test/e2e.test.js",
+    "seed": "node scripts/seed-demo.js",
+    "restore": "node scripts/restore.js",
+    "backup": "node scripts/backup-now.js",
+    "test:ux": "node test/ux/run.mjs"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "compression": "^1.8.2",
+    "exceljs": "^4.4.0",
+    "express": "^4.22.3",
+    "htm": "^3.1.1",
+    "preact": "^10.29.8",
+    "yazl": "^3.3.1"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.2",
+    "playwright": "^1.56.1"
+  }
+}

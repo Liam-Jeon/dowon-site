@@ -1,0 +1,17 @@
+# /etc/systemd/system/dowon.service  →  systemctl enable --now dowon
+[Unit]
+Description=DOWON 현장관리
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/dowon-site
+ExecStart=/usr/bin/node server/index.js
+Environment=PORT=3000 DATA_DIR=/var/lib/dowon BACKUP_DIR=/mnt/backup/dowon SECURE_COOKIE=1 TZ=Asia/Seoul
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=20
+User=dowon
+
+[Install]
+WantedBy=multi-user.target
