@@ -512,3 +512,41 @@ p a[href], .muted a[href] { text-decoration: underline; text-underline-offset: 2
   .seg button, .tabs > * { min-height: 44px; }
   .side-all, .btn.xs { min-height: 44px; min-width: 44px; }
 }
+
+/* ── 폰: 표를 카드 목록으로 (각 줄 「항목 이름 · 값」) ── */
+@media (max-width: 719px) {
+  .tbl { display: block; overflow: visible; background: transparent; box-shadow: none; border-radius: 0; margin: 10px 0; }
+  .tbl thead { display: none; }
+  .tbl tbody { display: flex; flex-direction: column; gap: 10px; }
+  .tbl tr { display: block; background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 6px 16px; }
+  .tbl tr:hover td { background: transparent; }
+  .tbl tr:nth-child(even) td { background: transparent; }
+  .tbl tr.urgent-row { box-shadow: var(--shadow), inset 4px 0 0 var(--red); }
+  .tbl tr.urgent-row td, .tbl tr.total td { background: transparent; }
+  .tbl tr.total { background: var(--blue-ll); }
+  .tbl td { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line-2); text-align: right; min-height: 44px; white-space: normal; }
+  .tbl td:first-child { border-top: 0; font-size: 17px; font-weight: 700; text-align: left; justify-content: flex-start; flex-wrap: wrap; }
+  .tbl td[data-label]:not([data-label=""])::before { content: attr(data-label); flex: none; max-width: 45%; text-align: left; color: var(--ink-3); font-size: 13px; font-weight: 650; }
+  .tbl td:first-child::before { display: none; }
+  .tbl td > * { text-align: right; }
+  .tbl td[data-label=""], .tbl td.btns { justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+  .tbl td[colspan] { justify-content: center; text-align: center; }
+  .tbl td .site-roles, .tbl td .wchips { justify-content: flex-end; }
+  .tbl td select, .tbl td input { max-width: 60%; }
+  .nowrap-btns { white-space: normal; }
+  .tbl-scroll { overflow: visible; }
+}
+/* 폰 머리줄 정리: [브랜드 ……… 내 정보 · 로그아웃] / [현장 고르기] / [메뉴 가로 스크롤] */
+@media (max-width: 899px) {
+  .side { gap: 6px 10px; padding: 10px 14px 6px; }
+  .side .brand { order: 0; }
+  .side-foot { order: 1; margin-left: auto; gap: 2px; }
+  .side-foot a { font-size: 14px; padding: 0 6px; color: var(--ink-2); }
+  .side-foot .muted, .side-foot span.muted { display: none; }
+  .side-all { order: 2; width: 100%; font-size: 14px; }
+  .site-sel { order: 3; width: 100%; flex-basis: 100%; }
+  .side nav { order: 4; margin: 0 -14px; padding: 0 14px 4px; width: calc(100% + 28px); }
+  .side nav a { padding: 8px 14px; }
+}
+@media (max-width: 719px) { .tbl td[data-empty] { display: none; } }
+@media (max-width: 719px) { .album { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .album-item .small { font-size: 12px; } }

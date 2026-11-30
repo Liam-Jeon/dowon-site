@@ -116,7 +116,16 @@ setTimeout(() => cleanup({ keepDays: 3 }).catch(() => {}), 60000);
 // 서비스 워커: 전파가 없어도 앱이 열리게
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then((reg) => {
+    // 새 버전 앱이 들어오면 한 번 새로 고침 (작성 중인 사진·내용은 폰 보관함에 있어 안전)
+    let reloaded = false;
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || reloaded || document.querySelector('.sheet')) return;
+      reloaded = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((reg) => {
+      setInterval(() => reg.update().catch(() => {}), 10 * 60 * 1000);
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing;
         nw?.addEventListener('statechange', () => {
@@ -128,3 +137,27 @@ if ('serviceWorker' in navigator) {
     }).catch(() => {});
   });
 }
+
+// 폰에서는 표를 카드로 보여 준다: 각 칸에 머리줄 이름을 붙여 둔다 (CSS 가 「이름: 값」으로 표시)
+function labelTables() {
+  for (const t of document.querySelectorAll('table.tbl')) {
+    const heads = [...t.querySelectorAll('thead th')].map((th) => th.textContent.trim());
+    if (!heads.length) continue;
+    for (const tr of t.querySelectorAll('tbody tr')) {
+      let i = 0;
+      for (const td of tr.children) {
+        const label = heads[i] || '';
+        if (td.getAttribute('data-label') !== label) td.setAttribute('data-label', label);
+        const empty = !td.textContent.trim() && !td.querySelector('button, a, input, select, img');
+        if (empty) td.setAttribute('data-empty', ''); else td.removeAttribute('data-empty');
+        i += Number(td.getAttribute('colspan') || 1);
+      }
+    }
+  }
+}
+let labelQueued = false;
+new MutationObserver(() => {
+  if (labelQueued) return;
+  labelQueued = true;
+  requestAnimationFrame(() => { labelQueued = false; labelTables(); });
+}).observe(document.getElementById('app'), { childList: true, subtree: true });

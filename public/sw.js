@@ -13,7 +13,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'no-cache' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -54,11 +54,17 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(req).catch(async () => (await caches.match('/', { cacheName: SHELL })) || Response.error()));
     return;
   }
-  // 앱 파일: 보관본을 바로 쓰고 뒤에서 새로 받음
+  // 앱 파일: 새 버전을 먼저 받고(3초 안), 전파가 약하거나 없으면 보관본 → 업데이트가 바로 보이고 오프라인도 됨
   e.respondWith((async () => {
     const c = await caches.open(SHELL);
+    const net = fetch(req, { cache: 'no-cache' }).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
+    const timeout = new Promise((r) => setTimeout(() => r(null), 3000));
+    try {
+      const first = await Promise.race([net, timeout]);
+      if (first && first.ok) return first;
+    } catch { /* 전파 없음 */ }
     const hit = await c.match(req, { ignoreSearch: true });
-    const net = fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; }).catch(() => null);
-    return hit || (await net) || Response.error();
+    if (hit) return hit;
+    try { return await net; } catch { return Response.error(); }
   })());
 });
