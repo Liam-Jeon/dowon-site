@@ -3,6 +3,10 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/<계정>/<저장소>/main/deploy/install.sh | sudo REPO=https://github.com/<계정>/<저장소>.git bash
 #
+# 오라클 「인스턴스 생성 → 고급 옵션 → 초기화 스크립트(cloud-init)」에 붙여 넣어도 됩니다(SSH 접속 불필요):
+#   #!/bin/bash
+#   curl -fsSL https://raw.githubusercontent.com/<계정>/<저장소>/main/deploy/install.sh | REPO=https://github.com/<계정>/<저장소>.git bash
+#
 # 하는 일: Node.js 22 · Caddy(무료 https 자동) 설치 → 소스 받기 → 서비스 등록(재부팅해도 자동 시작)
 #          → 방화벽 80/443 열기 → https://<서버IP>.sslip.io 주소로 바로 접속
 # 다시 실행해도 안전합니다(이미 있으면 업데이트만). 기록·사진은 /var/lib/dowon 에 남고 지우지 않습니다.
@@ -20,6 +24,8 @@ die() { printf '\n\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -eq 0 ] || die "sudo 로 실행해 주세요 (예: curl ... | sudo REPO=... bash)"
 command -v apt-get >/dev/null || die "우분투(또는 데비안) 서버에서 실행해 주세요."
 export DEBIAN_FRONTEND=noninteractive
+# 서버를 막 만든 직후(cloud-init)에는 자동 업데이트가 apt 를 잡고 있을 수 있어 기다린다
+apt-get() { command apt-get -o DPkg::Lock::Timeout=600 "$@"; }
 
 if [ -z "$REPO" ] && [ ! -d "$APP/.git" ]; then die "REPO=https://github.com/<계정>/<저장소>.git 를 앞에 붙여 실행해 주세요."; fi
 
@@ -108,7 +114,7 @@ chmod +x /usr/local/bin/dowon-update
 say "7/7 방화벽 80·443 열기"
 # 오라클 우분투 이미지는 iptables 가 기본으로 막고 있다
 for p in 80 443; do
-  iptables -C INPUT -p tcp -m state --state NEW --dport "$p" -j ACCEPT 2>/dev/null || iptables -I INPUT 5 -p tcp -m state --state NEW --dport "$p" -j ACCEPT
+  iptables -C INPUT -p tcp -m state --state NEW --dport "$p" -j ACCEPT 2>/dev/null || iptables -I INPUT 1 -p tcp -m state --state NEW --dport "$p" -j ACCEPT
 done
 if command -v netfilter-persistent >/dev/null; then netfilter-persistent save >/dev/null 2>&1 || true; fi
 if command -v ufw >/dev/null && ufw status | grep -q active; then ufw allow 80/tcp; ufw allow 443/tcp; fi
