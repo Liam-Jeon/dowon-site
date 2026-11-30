@@ -337,3 +337,19 @@ export function josa(w, a, b) {
   const has = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 !== 0 : false;
   return `${w}${has ? a : b}`;
 }
+
+// ── 아래 탭 (폰): 자주 가는 화면 4~5개 ──
+const ICON = {
+  home: html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" /></svg>`,
+  board: html`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="3" width="7.5" height="7.5" rx="2" /><rect x="3" y="13.5" width="7.5" height="7.5" rx="2" /><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2" /></svg>`,
+  list: html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13" /><circle cx="3.5" cy="6" r="1" /><circle cx="3.5" cy="12" r="1" /><circle cx="3.5" cy="18" r="1" /></svg>`,
+  check: html`<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="m8 12.5 2.8 2.8L16.5 9" /></svg>`,
+  chart: html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>`,
+  user: html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>`,
+};
+export function TabBar({ siteId, role, active, badge = {} }) {
+  const items = role === 'manager'
+    ? [['home', '홈', `/s/${siteId}`, 'home'], ['board', '현황판', `/s/${siteId}/board`, 'board'], ['queue', '처리', `/s/${siteId}/queue/review`, 'check'], ['stats', '현황', `/s/${siteId}/stats`, 'chart'], ['account', '내 정보', '/account', 'user']]
+    : [['home', '홈', `/s/${siteId}`, 'home'], ['board', '현황판', `/s/${siteId}/board`, 'board'], ['records', '내 기록', `/s/${siteId}/records`, 'list'], ['account', '내 정보', '/account', 'user']];
+  return html`<div class="tabbar"><nav aria-label="아래 메뉴">${items.map(([k, t, to, ic]) => html`<${Link} class=${active === k ? 'on' : ''} to=${to} aria-current=${active === k ? 'page' : null}>${ICON[ic]}<span>${t}</span>${badge[k] ? html`<span class="dot">${badge[k]}</span>` : null}</${Link}>`)}</nav></div>`;
+}

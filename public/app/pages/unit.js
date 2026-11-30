@@ -92,7 +92,9 @@ function WorkView({ siteId, unitId, u, items, boot, onChange }) {
   const role = siteRole(siteId);
   const isMine = (pid) => role !== 'worker' || !mine.length || mine.includes(pid);
   const pre = qs().p;
-  const firstOpen = items.find((i) => isMine(i.process_id) && i.status < 2 && !i.na) || items[0];
+  // 나에게 온 보완 요청이 있는 공정을 먼저 연다, 없으면 아직 안 끝난 첫 공정
+  const firstOpen = items.find((i) => isMine(i.process_id) && (i.flags & F.FIX) && i.fix?.status === 'open' && (!i.fix.target || i.fix.target === meId))
+    || items.find((i) => isMine(i.process_id) && i.status < 2 && !i.na) || items[0];
   const [pid, setPid] = useState(pre && items.some((i) => i.process_id === pre) ? pre : firstOpen?.process_id);
   const [draft, setDraft] = useState(null);
   const latest = useRef(null);

@@ -343,6 +343,8 @@ function migrate(db) {
   add('photos', 'source', "TEXT NOT NULL DEFAULT 'camera'"); // camera | gallery
   add('sites', 'allow_gallery', 'INTEGER NOT NULL DEFAULT 1');
   add('sites', 'pay_basis', "TEXT NOT NULL DEFAULT 'unit'"); // unit = 세대수, area = m²
+  add('sites', 'deleted_at', 'INTEGER'); // 휴지통으로 옮긴 시각 (archived=1)
+  add('sites', 'purged_at', 'INTEGER');  // 완전히 지운 시각 (앱 어디에도 안 보임, 기록은 서버 백업에만)
   add('users', 'disabled', 'INTEGER NOT NULL DEFAULT 0'); // 마스터가 계정 정지
   add('members', 'wish_role', 'TEXT'); // 가입 요청 때 고른 희망 권한
   add('members', 'status_at', 'INTEGER'); // 승인·빼기 시각

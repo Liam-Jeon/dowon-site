@@ -816,3 +816,36 @@ test('공종은 주방가구·마루·세라믹 세 가지, 기본은 주방가�
   r = await master.post('/api/sites', { name: '도배 현장', trade: '도배' });
   assert.equal(r.status, 400);
 });
+
+test('마스터 현장 삭제: 휴지통 → 아무도 못 들어감 → 되살리기 → 완전히 지우기', async () => {
+  const { verifyChain } = await import('../server/domain.js');
+  const brokenBefore = verifyChain(S.db).broken; // 앞 테스트가 일부러 하나 위조해 둠
+  const s = await master.post('/api/sites', { name: '지울 현장', trade: '주방가구' });
+  const id = s.data.id;
+  await master.post(`/api/sites/${id}/members`, { name: '임시작업', phone: '010-8888-0001', role: 'worker' });
+  const m = (await master.get(`/api/sites/${id}/members`)).data.members[0];
+  const w = client(S.base);
+  await w.post(`/api/invite/${m.invite_token}/login`, { pin: '0001' });
+  assert.equal((await w.get(`/api/sites/${id}/home`)).status, 200);
+  // 이름이 다르면 안 지워짐, 현장소장·작업자는 못 지움
+  assert.equal((await master.post(`/api/sites/${id}/delete`, { confirm_name: '다른 이름' })).status, 400);
+  assert.equal((await w.post(`/api/sites/${id}/delete`, { confirm_name: '지울 현장' })).status, 403);
+  let r = await master.post(`/api/sites/${id}/delete`, { confirm_name: '지울현장' });
+  assert.equal(r.status, 200);
+  assert.equal((await w.get(`/api/sites/${id}/home`)).status, 410, '작업자 접근 막힘');
+  assert.ok(!(await w.get('/api/me')).data.sites.some((x) => x.id === id));
+  assert.ok(!(await master.get('/api/overview')).data.sites.some((x) => x.id === id));
+  assert.ok((await master.get('/api/trash')).data.sites.some((x) => x.id === id));
+  // 되살리기
+  await master.post(`/api/sites/${id}/restore`);
+  assert.equal((await w.get(`/api/sites/${id}/home`)).status, 200);
+  // 휴지통을 거치지 않으면 완전히 지울 수 없음
+  assert.equal((await master.post(`/api/sites/${id}/purge`, { confirm_name: '지울 현장' })).status, 400);
+  await master.post(`/api/sites/${id}/delete`, { confirm_name: '지울 현장' });
+  r = await master.post(`/api/sites/${id}/purge`, { confirm_name: '지울 현장' });
+  assert.equal(r.status, 200);
+  assert.ok(!(await master.get('/api/trash')).data.sites.some((x) => x.id === id));
+  assert.equal((await master.get(`/api/sites/${id}/dashboard`)).status, 404);
+  // 지워도 기록 사슬은 그대로 (다른 현장 기록 보호)
+  assert.equal(verifyChain(S.db).broken, brokenBefore);
+});

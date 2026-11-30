@@ -78,11 +78,14 @@ export function createApp({ db, store, backup, config = {} }) {
   const need = (req) => { if (!req.user) throw new AppError(401, '다시 로그인해 주세요.', 'login'); };
   const wrap = (fn) => (req, res, next) => { try { const r = fn(req, res); if (r && typeof r.then === 'function') r.catch(next); } catch (e) { next(e); } };
 
-  function siteCtx(req, roles = ['worker', 'manager', 'admin', 'master']) {
+  function siteCtx(req, roles = ['worker', 'manager', 'admin', 'master'], { allowDeleted = false } = {}) {
     need(req);
     const site = getSite(db, req.params.siteId);
+    if (site.purged_at) throw notFound('현장을 찾을 수 없습니다.');
     const role = roleOf(db, site, req.user.id);
     if (!role || !roles.includes(role)) throw forbidden();
+    // 휴지통에 있는 현장은 마스터가 되살리기 전까지 아무도 못 씀
+    if (site.archived && !allowDeleted) throw new AppError(410, role === 'master' ? '휴지통에 있는 현장입니다. 전체 현장 → 휴지통에서 되살려 주세요.' : '삭제된 현장입니다.', 'site_deleted');
     return { site, role };
   }
 
@@ -672,6 +675,41 @@ export function createApp({ db, store, backup, config = {} }) {
     res.json({ ok: true });
   }));
 
+  // ───────── 현장 삭제 (마스터): 휴지통 → 되살리기 / 완전히 지우기 ─────────
+  const nameOk = (site, v) => String(v || '').replace(/\s/g, '') === site.name.replace(/\s/g, '');
+  app.post('/api/sites/:siteId/delete', json, wrap((req, res) => {
+    const { site } = siteCtx(req, ['master'], { allowDeleted: true });
+    if (!nameOk(site, req.body?.confirm_name)) throw bad('현장 이름을 똑같이 적어 주세요.', 'confirm_name');
+    db.tx(() => {
+      db.run('UPDATE sites SET archived=1, deleted_at=?, join_code=? WHERE id=?', Date.now(), shortCode(8), site.id); // 가입 링크도 바로 막힘
+      appendEvent(db, { site_id: site.id, type: 'settings', actor_id: req.user.id, payload: { action: 'site_delete', name: site.name }, source: 'web' });
+    });
+    res.json({ ok: true });
+  }));
+  app.post('/api/sites/:siteId/restore', wrap((req, res) => {
+    const { site } = siteCtx(req, ['master'], { allowDeleted: true });
+    db.tx(() => {
+      db.run('UPDATE sites SET archived=0, deleted_at=NULL WHERE id=?', site.id);
+      appendEvent(db, { site_id: site.id, type: 'settings', actor_id: req.user.id, payload: { action: 'site_restore' }, source: 'web' });
+    });
+    res.json({ ok: true });
+  }));
+  app.post('/api/sites/:siteId/purge', json, wrap((req, res) => {
+    const { site } = siteCtx(req, ['master'], { allowDeleted: true });
+    if (!site.archived) throw bad('먼저 휴지통으로 옮긴 현장만 완전히 지울 수 있습니다.');
+    if (!nameOk(site, req.body?.confirm_name)) throw bad('현장 이름을 똑같이 적어 주세요.', 'confirm_name');
+    db.tx(() => {
+      db.run('UPDATE sites SET purged_at=? WHERE id=?', Date.now(), site.id);
+      db.run("UPDATE members SET status='removed', status_at=? WHERE site_id=?", Date.now(), site.id);
+      appendEvent(db, { site_id: site.id, type: 'settings', actor_id: req.user.id, payload: { action: 'site_purge', name: site.name }, source: 'web' });
+    });
+    res.json({ ok: true });
+  }));
+  app.get('/api/trash', wrap((req, res) => {
+    requireMaster(req);
+    res.json({ sites: db.all('SELECT id, name, trade, deleted_at FROM sites WHERE owner_id=? AND archived=1 AND purged_at IS NULL ORDER BY deleted_at DESC', req.user.id) });
+  }));
+
   app.post('/api/sites/:siteId/archive', json, wrap((req, res) => {
     const { site } = siteCtx(req, ['master']);
     db.run('UPDATE sites SET archived=? WHERE id=?', req.body?.archived === false ? 0 : 1, site.id);
@@ -1178,6 +1216,8 @@ export function createApp({ db, store, backup, config = {} }) {
     'hooks.mjs': 'node_modules/preact/hooks/dist/hooks.module.js',
     'htm.mjs': 'node_modules/htm/dist/htm.module.js',
   };
+  // 글꼴: Pretendard (SIL Open Font License) — 쓰는 글자만 나눠 받는 방식
+  app.use('/fonts/pretendard', express.static(path.join(ROOT, 'node_modules/pretendard/dist/web/variable'), { maxAge: '365d', immutable: true }));
   app.get('/vendor/:f', (req, res, next) => {
     const f = vendor[req.params.f];
     if (!f) return next();

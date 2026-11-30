@@ -52,6 +52,9 @@ async function pinLogin(page, url, digits) {
   await page.getByText('전화번호 뒤 4자리').waitFor();
   for (const d of digits) await page.locator('.keypad button', { hasText: new RegExp(`^${d}$`) }).click();
   await page.waitForURL(/\/s\//);
+  // 출근한 사람에게 새 공지가 있으면 확인 창이 먼저 뜬다 (공지 강제 확인)
+  const ack = page.locator('.sheet button', { hasText: '확인했습니다' });
+  if (await ack.waitFor({ timeout: 3000 }).then(() => true).catch(() => false)) { await ack.click(); await page.locator('.sheet').waitFor({ state: 'detached' }); }
 }
 
 async function completeUnit(page, ho) {

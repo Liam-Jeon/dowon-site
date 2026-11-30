@@ -94,6 +94,7 @@ export function OverviewPage() {
         <p class="muted small">공종을 고르면 소공정이 미리 채워집니다(주방가구 = 양중 → 설치 → 상판 → 마감 · 마루 = 양중 → 설치 → 보양 · 세라믹 = 양중 → 시공 → 줄눈·코킹 → 보양). 이름·순서·단가는 현장 설정에서 고칩니다.</p>
         <button class="btn primary" disabled=${busy || !f.name.trim()} onClick=${create}>현장 개설</button>
       </section>
+      <${Trash} onChange=${() => q.reload(true)} />
     </main></div>`;
 }
 
@@ -586,8 +587,16 @@ export function SettingsPage({ siteId }) {
       <div class="row-between"><code>${joinUrl}</code><div class="btns"><button class="btn sm primary" onClick=${() => copyText(joinUrl)}>링크 복사</button><button class="btn sm" onClick=${regen}>새로 만들기</button></div></div>
       <p class="muted small">작업자가 이 링크를 열고 이름과 전화번호를 넣으면, 명단에 있는 번호는 바로 들어오고 없는 번호는 「가입 요청」으로 옵니다.</p>
     </section>
-    <section class="card"><h2>현장 정리</h2>
-      <button class="btn danger-outline" onClick=${() => run(async () => { if (await confirmSheet({ title: '현장을 보관(종료)할까요?', body: '목록에서 사라지지만 기록·사진은 모두 남습니다. 언제든 되돌릴 수 있습니다.', ok: '보관', danger: true })) { await POST(`/api/sites/${siteId}/archive`, { archived: true }); await refreshMe(); navigate('/w'); } })}>현장 보관(종료)</button>
+    <section class="card danger-zone"><h2>현장 삭제</h2>
+      <p class="small">삭제하면 <b>휴지통</b>으로 옮겨지고, 작업자·현장소장·관리자 모두 바로 못 들어옵니다. 가입 링크도 막힙니다. 마스터는 「전체 현장 → 휴지통」에서 언제든 되살릴 수 있습니다.</p>
+      <button class="btn danger-outline" disabled=${busy} onClick=${() => run(async () => {
+        const v = await promptSheet({ title: '현장을 삭제할까요?', label: `확인을 위해 현장 이름 「${f.name}」을 그대로 적어 주세요`, ok: '휴지통으로 옮기기' });
+        if (v === null || v === undefined || v === false) return;
+        await POST(`/api/sites/${siteId}/delete`, { confirm_name: v });
+        await refreshMe();
+        toast('휴지통으로 옮겼습니다. 전체 현장 → 휴지통에서 되살릴 수 있습니다.', 'ok', 5000);
+        navigate('/w');
+      })}>현장 삭제</button>
     </section>
   </${WebLayout}>`;
 }
@@ -1040,6 +1049,31 @@ export function DirectivesBody({ siteId, compact }) {
 
 export function DirectivesPage({ siteId }) {
   return html`<${WebLayout} siteId=${siteId} active="directives"><h1>전달사항</h1><${DirectivesBody} siteId=${siteId} /></${WebLayout}>`;
+}
+
+// ───────────────────────── 휴지통 (마스터) ─────────────────────────
+function Trash({ onChange }) {
+  const q = useAsync(() => GET('/api/trash'), []);
+  const [busy, run] = useBusy();
+  const list = q.data?.sites || [];
+  if (!list.length) return null;
+  const restore = (s) => run(async () => {
+    await POST(`/api/sites/${s.id}/restore`);
+    await refreshMe();
+    toast(`${s.name} 현장을 되살렸습니다.`, 'ok');
+    q.reload(true); onChange?.();
+  });
+  const purge = (s) => run(async () => {
+    const v = await promptSheet({ title: '완전히 지울까요?', label: `앱 어디에서도 다시 볼 수 없습니다(기록은 서버 백업에만 남음). 현장 이름 「${s.name}」을 그대로 적어 주세요`, ok: '완전히 지우기' });
+    if (v === null || v === undefined || v === false) return;
+    await POST(`/api/sites/${s.id}/purge`, { confirm_name: v });
+    toast('완전히 지웠습니다.', 'ok');
+    q.reload(true);
+  });
+  return html`<section class="card"><h2>휴지통 <span class="cnt">${list.length}</span></h2>
+    ${list.map((s) => html`<div class="trash-row" key=${s.id}><div><b>${s.name}</b><div class="muted small">${s.trade} · ${fmtTime(s.deleted_at)} 삭제</div></div>
+      <div class="btns"><button class="btn sm primary" disabled=${busy} onClick=${() => restore(s)}>되살리기</button><button class="btn sm danger-outline" disabled=${busy} onClick=${() => purge(s)}>완전히 지우기</button></div></div>`)}
+    <p class="muted small">되살리면 구성원·기록·사진이 모두 그대로 돌아옵니다.</p></section>`;
 }
 
 // ───────────────────────── 전체 회원 (마스터): 누가 어느 현장에 어떤 권한으로 ─────────────────────────

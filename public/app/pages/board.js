@@ -65,7 +65,7 @@ export function BoardPage({ siteId }) {
 function Header2({ siteId, boot }) {
   const mgr = boot.data.role === 'manager';
   return html`<header class="top">
-    <div class="top-row"><${Link} class="btn sm" to=${`/s/${siteId}`}>홈</${Link}><div><h1>공사현황판</h1><div class="sub">${boot.data.site.name}</div></div>
+    <div class="top-row"><div><h1>공사현황판</h1><div class="sub">${boot.data.site.name}</div></div>
       ${mgr ? html`<${Link} class="btn sm primary" to=${`/s/${siteId}/wo-new`}>＋ 작업지시</${Link}>` : null}</div>
   </header>`;
 }

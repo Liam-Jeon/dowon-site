@@ -1,5 +1,5 @@
 // 앱 시작과 화면 연결
-import { html, render, useState, useEffect, useRoute, match, navigate, Toasts, Sheets, Loading, isDesktop } from './ui.js';
+import { html, render, useState, useEffect, useRoute, match, navigate, Toasts, Sheets, Loading, isDesktop, TabBar } from './ui.js';
 import { GET, setUnauthorizedHandler } from './lib/api.js';
 import { kick, refreshCounts, cleanup } from './lib/sync.js';
 import { kvGet } from './lib/idb.js';
@@ -72,15 +72,17 @@ function App() {
   if (sm && !siteRole(sm[1])) {
     return html`<div class="page"><div class="card">이 현장에 접근할 수 없습니다. <a href="/">처음으로</a></div></div>`;
   }
-  if ((m = r('/s/:siteId'))) return html`<${HomePage} siteId=${m.siteId} key=${m.siteId} />`;
-  if ((m = r('/s/:siteId/board'))) return html`<${BoardPage} siteId=${m.siteId} />`;
+  // 폰 첫 화면들에는 아래 탭 (세대·작업지시처럼 한 단계 들어간 화면에는 없음 — 아이폰 방식)
+  const tabs = (siteId, active, node) => html`${node}<${TabBar} siteId=${siteId} role=${siteRole(siteId)} active=${active} />`;
+  if ((m = r('/s/:siteId'))) return tabs(m.siteId, 'home', html`<${HomePage} siteId=${m.siteId} key=${m.siteId} />`);
+  if ((m = r('/s/:siteId/board'))) return tabs(m.siteId, 'board', html`<${BoardPage} siteId=${m.siteId} />`);
   if ((m = r('/s/:siteId/u/:unitId'))) return html`<${UnitPage} siteId=${m.siteId} unitId=${m.unitId} key=${m.unitId + location.search} />`;
   if ((m = r('/s/:siteId/wo/:woId'))) return html`<${WorkorderPage} siteId=${m.siteId} woId=${m.woId} key=${m.woId} />`;
   if ((m = r('/s/:siteId/wo-new'))) return html`<${WoNewPage} siteId=${m.siteId} />`;
   if ((m = r('/s/:siteId/notice-new'))) return html`<${NoticeNewPage} siteId=${m.siteId} />`;
-  if ((m = r('/s/:siteId/records'))) return html`<${RecordsPage} siteId=${m.siteId} />`;
-  if ((m = r('/s/:siteId/queue/:tab'))) return html`<${QueuePage} siteId=${m.siteId} tab=${m.tab} key=${m.tab} />`;
-  if ((m = r('/s/:siteId/stats'))) return html`<div class="page"><header class="top"><a class="back" href=${`/s/${m.siteId}`}>← 홈</a><h1>현황·통계</h1></header><${W.StatsBody} siteId=${m.siteId} /></div>`;
+  if ((m = r('/s/:siteId/records'))) return tabs(m.siteId, 'records', html`<${RecordsPage} siteId=${m.siteId} />`);
+  if ((m = r('/s/:siteId/queue/:tab'))) return tabs(m.siteId, 'queue', html`<${QueuePage} siteId=${m.siteId} tab=${m.tab} key=${m.tab} />`);
+  if ((m = r('/s/:siteId/stats'))) return tabs(m.siteId, 'stats', html`<div class="page"><header class="top"><a class="back" href=${`/s/${m.siteId}`}>← 홈</a><h1>현황·통계</h1></header><${W.StatsBody} siteId=${m.siteId} /></div>`);
   if ((m = r('/s/:siteId/directives'))) return html`<div class="page"><header class="top"><a class="back" href=${`/s/${m.siteId}`}>← 홈</a><h1>관리자 전달사항</h1></header><${W.DirectivesBody} siteId=${m.siteId} compact=${true} /></div>`;
   if ((m = r('/w/:siteId/stats'))) return html`<${W.StatsPage} siteId=${m.siteId} key=${m.siteId} />`;
   if ((m = r('/w/:siteId/contract'))) return html`<${W.ContractPage} siteId=${m.siteId} key=${m.siteId} />`;
