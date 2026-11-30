@@ -245,7 +245,8 @@ export function UnitPanel({ siteId, unitId, onChange }) {
       <td><${StatusText} status=${it.status} na=${it.na} />${it.confirmation ? html`<div class="small">${fmtDate(it.confirmation.date)} · ${it.confirmation.by}${it.confirmation.via_web ? ' (웹)' : ''} · <b class="age-t">확정 후 ${daysSince(it.confirmation.at)}일</b></div>` : null}
         ${it.status === 1 && it.completed_at ? html`<div class="small age-t">완료 ${daysSince(it.completed_at)}일 지남</div>` : null}
         ${it.fix ? html`<div class="small tx-fix">※ ${it.fix.status === 'open' ? '보완 요청 중' : '보완 완료'} · ${it.fix.content}</div>` : null}
-        ${it.block ? html`<div class="small tx-bad">× ${it.block.status === 'open' ? '불가' : '작업 가능 보냄'} · ${it.block.reason}</div>` : null}</td>
+        ${it.block ? html`<div class="small tx-bad">× ${it.block.status === 'open' ? '불가' : '작업 가능 보냄'} · ${it.block.reason}</div>` : null}
+        ${it.photos?.length ? html`<div class="thumbs mini">${it.photos.slice(0, 6).map((id, i) => html`<${Photo} siteId=${siteId} id=${id} key=${id} onClick=${() => openLightbox(siteId, it.photos, i, it.photos.map(() => `${label} · ${it.name} 완료 · ${it.completed_by_name}`))} />`)}</div>` : null}</td>
       <td class="small">${it.completed_by_name}${it.coworkers.length ? ` 외 ${it.coworkers.length}` : ''}</td>
       <td class="btns">${role === 'admin' ? null : html`
         ${it.status === 1 && !(it.fix?.status === 'open') ? html`<button class="btn sm" disabled=${busy} onClick=${() => doFix(it)}>보완 요청</button><button class="btn sm primary" disabled=${busy} onClick=${() => doConfirm(it)}>확정</button>` : null}
