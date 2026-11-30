@@ -22,9 +22,12 @@ function emit(patch) {
 export const syncState = () => state;
 
 // 사진을 보관함에 저장
+// 아이폰 사파리는 사진(Blob)을 폰 보관함(IndexedDB)에 넣다가 실패하는 버그가 있어, 바이트(ArrayBuffer)로 바꿔 저장한다
+export const asBlob = (x) => (!x ? null : x instanceof Blob ? x : new Blob([x], { type: 'image/jpeg' }));
+const toBuf = async (b) => (b instanceof Blob ? b.arrayBuffer() : b);
 export async function savePhoto(siteId, p, extra = {}) {
   await idb.put('photos', {
-    id: p.id, site_id: siteId, blob: p.blob, thumb: p.thumb, sha256: p.sha256, orig_sha256: p.orig_sha256,
+    id: p.id, site_id: siteId, blob: await toBuf(p.blob), thumb: p.thumb ? await toBuf(p.thumb) : null, sha256: p.sha256, orig_sha256: p.orig_sha256,
     taken_at: p.taken_at, w: p.w, h: p.h, label: p.label || '', source: p.source || 'camera', lat: extra.lat ?? null, lng: extra.lng ?? null,
     uploaded: false, thumb_uploaded: false, created_at: Date.now(),
   });
@@ -160,7 +163,7 @@ async function uploadPhoto(p) {
     };
     if (p.lat !== null && p.lat !== undefined) { headers['x-lat'] = String(p.lat); headers['x-lng'] = String(p.lng); }
     try {
-      await api('PUT', `/api/sites/${p.site_id}/photos/${p.id}`, p.blob, { headers, timeout: 120000 });
+      await api('PUT', `/api/sites/${p.site_id}/photos/${p.id}`, asBlob(p.blob), { headers, timeout: 120000 });
     } catch (e) {
       throw e;
     }
@@ -168,7 +171,7 @@ async function uploadPhoto(p) {
   }
   if (p.thumb && !p.thumb_uploaded) {
     try {
-      await api('PUT', `/api/sites/${p.site_id}/photos/${p.id}?thumb=1`, p.thumb, { headers: { 'content-type': 'image/jpeg' }, timeout: 60000 });
+      await api('PUT', `/api/sites/${p.site_id}/photos/${p.id}?thumb=1`, asBlob(p.thumb), { headers: { 'content-type': 'image/jpeg' }, timeout: 60000 });
       await idb.update('photos', p.id, (cur) => ({ ...cur, thumb_uploaded: true }));
     } catch (e) {
       if (e instanceof ApiError && e.status === 0) throw e; // 썸네일은 실패해도 원본이 있으면 된다
@@ -186,6 +189,7 @@ async function uploadPendingPhotos() {
       // 전파 문제는 전체를 멈추고 나중에 다시, 사진 하나만의 문제는 그 사진만 건너뛰고 나머지는 계속 보낸다 (사진은 폰에 그대로 남음)
       if (!(e instanceof ApiError) || e.status === 0 || e.status >= 500 || e.status === 401) throw e;
       await idb.update('photos', p.id, (cur) => ({ ...cur, last_error: e.message, failed_at: Date.now() }));
+      reportClientError('photo_upload', `${e.status} ${e.message}`);
     }
   }
 }
@@ -290,7 +294,7 @@ export async function exportOutbox() {
   const me = (await idb.cacheGet('me').catch(() => null))?.v?.user || null;
   const data = {
     exported_at: new Date().toISOString(), app: 'DOWON 현장관리', user: me ? { id: me.id, name: me.name, phone: me.phone } : null, outbox: out,
-    photos: await Promise.all(photos.map(async (p) => ({ ...p, blob: await toB64(p.blob), thumb: undefined }))),
+    photos: await Promise.all(photos.map(async (p) => ({ ...p, blob: await toB64(asBlob(p.blob)), thumb: undefined }))),
   };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });
 }
@@ -299,3 +303,14 @@ window.addEventListener('online', () => { emit({ online: true }); backoff = 0; k
 window.addEventListener('offline', () => emit({ online: false }));
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kick(500); });
 setInterval(() => { if (state.pending > 0 && !state.sending) kick(0); }, 20000);
+
+// 폰에서 난 오류를 서버 기록에 남긴다 (원인 찾기용, 사진·개인정보는 보내지 않음)
+const reported = new Set();
+export function reportClientError(where, message) {
+  const key = `${where}|${message}`.slice(0, 200);
+  if (reported.has(key) || reported.size > 30) return;
+  reported.add(key);
+  try {
+    fetch('/api/client-log', { method: 'POST', headers: { 'x-dw': '1', 'content-type': 'application/json' }, body: JSON.stringify({ where, message: String(message).slice(0, 500), url: location.pathname, ua: navigator.userAgent.slice(0, 200) }), keepalive: true }).catch(() => {});
+  } catch { /* 무시 */ }
+}

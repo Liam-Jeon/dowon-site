@@ -59,6 +59,7 @@ else
   git clone --depth 1 --branch "$BRANCH" "$REPO" "$APP"
 fi
 cd "$APP"
+systemctl stop dowon 2>/dev/null || true   # 패키지 바꾸는 동안 멈춤
 npm ci --omit=dev --no-audit --no-fund
 mkdir -p "$DATA"
 chown -R dowon:dowon "$DATA"
@@ -107,8 +108,10 @@ cat > /usr/local/bin/dowon-update <<EOF
 set -euo pipefail
 cd $APP
 git fetch --depth 1 origin $BRANCH && git reset --hard origin/$BRANCH
+# 패키지를 바꾸는 동안 앱이 옛 파일을 읽다가 멈추지 않게 잠깐 멈춘다 (10~20초)
+systemctl stop dowon || true
 npm ci --omit=dev --no-audit --no-fund
-systemctl restart dowon
+systemctl start dowon
 echo "업데이트했습니다: https://$DOMAIN"
 EOF
 chmod +x /usr/local/bin/dowon-update

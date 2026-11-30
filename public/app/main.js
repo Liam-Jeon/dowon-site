@@ -107,6 +107,11 @@ function Root() {
 }
 
 render(html`<${Root} />`, document.getElementById('app'));
+// 예상 못 한 오류는 서버 기록에 남겨 원인을 찾는다
+import('./lib/sync.js').then(({ reportClientError }) => {
+  window.addEventListener('error', (e) => reportClientError('js', `${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+  window.addEventListener('unhandledrejection', (e) => reportClientError('promise', `${e.reason?.name || ''} ${e.reason?.message || e.reason}`));
+});
 
 // 보관함 전송 시작, 오래된 것 정리
 refreshCounts();

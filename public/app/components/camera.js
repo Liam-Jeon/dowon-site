@@ -1,7 +1,7 @@
 // 사진 찍기 / 갤러리에서 고르기 → 처리 → 폰 보관함에 바로 저장 (+ 폰 갤러리에도 저장)
 import { html, useRef, useState, useEffect, toast } from '../ui.js';
 import { processPhoto, kstStamp } from '../lib/photo.js';
-import { savePhoto } from '../lib/sync.js';
+import { savePhoto, reportClientError } from '../lib/sync.js';
 import { getBoot } from '../lib/store.js';
 
 let lastPos = null;
@@ -86,7 +86,8 @@ export function CameraButton({ siteId, stampLines, label, onShot, onBusy, childr
       if (source === 'gallery' && files.length) toast(`갤러리 사진 ${files.length}장을 넣었습니다. 기록에 「갤러리 사진」으로 표시됩니다.`, 'info', 3500);
     } catch (err) {
       console.error(err);
-      toast(`사진을 저장하지 못했습니다: ${err.message}. 다시 해 주세요.`, 'bad', 6000);
+      reportClientError(`photo_${source}`, `${err?.name || ''} ${err?.message || err}`);
+      toast(`사진을 저장하지 못했습니다: ${err?.message || err}. 다시 해 주세요.`, 'bad', 6000);
     } finally {
       onBusy?.(false);
     }

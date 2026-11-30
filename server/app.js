@@ -305,6 +305,14 @@ export function createApp({ db, store, backup, config = {} }) {
     res.json({ status: m.status });
   }));
 
+  // 폰 오류 기록 (원인 찾기용): 로그인한 사람만, 짧게
+  app.post('/api/client-log', json, wrap((req, res) => {
+    if (!req.user) return res.json({ ok: true });
+    const b = req.body || {};
+    console.error(`[client] ${String(b.where || '').slice(0, 40)} | ${String(b.message || '').slice(0, 500)} | ${String(b.url || '').slice(0, 120)} | user=${req.user.id} | ${String(b.ua || '').slice(0, 200)}`);
+    res.json({ ok: true });
+  }));
+
   // ───────── 내 정보 ─────────
   app.get('/api/me', wrap((req, res) => {
     if (!req.user && req.query.optional === '1') return res.json({ user: null }); // 로그인 전 화면에서 조용히 확인

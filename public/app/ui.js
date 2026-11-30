@@ -139,7 +139,8 @@ async function localPhotoUrl(id, thumb) {
   if (urlCache.has(k)) return urlCache.get(k);
   const p = await idb.get('photos', id).catch(() => null);
   if (!p) return null;
-  const b = thumb ? (p.thumb || p.blob) : p.blob;
+  const raw = thumb ? (p.thumb || p.blob) : p.blob;
+  const b = raw instanceof Blob ? raw : new Blob([raw], { type: 'image/jpeg' });
   const u = URL.createObjectURL(b);
   urlCache.set(k, u);
   return u;
