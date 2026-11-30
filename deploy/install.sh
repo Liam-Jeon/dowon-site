@@ -3,6 +3,8 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/<계정>/<저장소>/main/deploy/install.sh | sudo REPO=https://github.com/<계정>/<저장소>.git bash
 #
+# 구글 클라우드 「VM 만들기 → 고급 → 관리 → 자동화(시작 스크립트)」:
+#   [ -f /opt/dowon-site/.installed ] || curl -fsSL https://raw.githubusercontent.com/<계정>/<저장소>/main/deploy/install.sh | REPO=https://github.com/<계정>/<저장소>.git bash
 # 오라클 「인스턴스 생성 → 고급 옵션 → 초기화 스크립트(cloud-init)」에 붙여 넣어도 됩니다(SSH 접속 불필요):
 #   #!/bin/bash
 #   curl -fsSL https://raw.githubusercontent.com/<계정>/<저장소>/main/deploy/install.sh | REPO=https://github.com/<계정>/<저장소>.git bash
@@ -128,6 +130,7 @@ systemctl restart caddy
 for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1 && break; sleep 1; done
 curl -fsS http://127.0.0.1:3000/api/health >/dev/null || die "앱이 시작되지 않았습니다: journalctl -u dowon -n 50 으로 확인해 주세요."
 
+date > "$APP/.installed"   # 구글 클라우드 시작 스크립트가 재부팅 때마다 다시 설치하지 않게
 printf '\n\033[1;32m✓ 설치 끝\033[0m\n'
 echo "  주소:   https://$DOMAIN   (https 인증서는 처음 접속 때 1분쯤 걸릴 수 있습니다)"
 echo "  처음 열면 「처음 설정」에서 마스터 계정을 만드세요."
