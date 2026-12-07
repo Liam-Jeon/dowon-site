@@ -83,11 +83,10 @@ export default function MenuDrawer(props) {
         document.documentElement.style.overflow = open ? "hidden" : ""
         const k = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false)
         window.addEventListener("keydown", k)
-        return () => window.removeEventListener("keydown", k)
+        return () => { window.removeEventListener("keydown", k); document.documentElement.style.overflow = "" }
     }, [open, mounted])
 
     const narrow = vw < 900
-    const wide = vw >= 1180
     const close = () => setOpen(false)
 
     const trigger = (
@@ -98,11 +97,12 @@ export default function MenuDrawer(props) {
                 style={{ display: "flex", alignItems: "center", gap: 12, background: "none", border: "none", padding: 0, cursor: "pointer", color, height: 40, fontFamily: FONT }}
             >
                 <Burger color={color} />
-                {!narrow && <span style={{ fontSize: 13, letterSpacing: "0.02em" }}>Menu</span>}
+                <span className="md-label" style={{ fontSize: 13, letterSpacing: "0.02em" }}>Menu</span>
             </button>
-            {showInline && wide &&
+            <style>{`.md-inline{display:none}@media (min-width:1180px){.md-inline{display:inline}}@media (max-width:899px){.md-label{display:none}}`}</style>
+            {showInline &&
                 INLINE.map((l) => (
-                    <a key={l.h} href={l.h} style={{ fontSize: 13, color, textDecoration: "none", letterSpacing: "-0.01em" }}>
+                    <a key={l.h} href={l.h} className="md-inline" style={{ fontSize: 13, color, textDecoration: "none", letterSpacing: "-0.01em" }}>
                         {l.t}
                     </a>
                 ))}
@@ -170,7 +170,8 @@ export default function MenuDrawer(props) {
                                 <div style={{ marginTop: 40, display: "flex", flexWrap: "wrap", gap: 24, fontSize: 12, color: "#8A8A8A" }}>
                                     <a href="/#showroom" onClick={close} style={{ color: "#8A8A8A", textDecoration: "none" }}>쇼룸 안내</a>
                                     <a href="https://www.instagram.com/stosakorea_official/" target="_blank" rel="noreferrer" style={{ color: "#8A8A8A", textDecoration: "none" }}>Instagram</a>
-                                    <a href="https://www.youtube.com/watch?v=Sa-sQVHHukA" target="_blank" rel="noreferrer" style={{ color: "#8A8A8A", textDecoration: "none" }}>YouTube</a>
+                                    <a href="https://www.youtube.com/@StosaCucineKorea" target="_blank" rel="noreferrer" style={{ color: "#8A8A8A", textDecoration: "none" }}>YouTube</a>
+                                    <a href="https://www.stosacucine.com/en/" target="_blank" rel="noreferrer" style={{ color: "#8A8A8A", textDecoration: "none" }}>Stosa Cucine Italy</a>
                                 </div>
                             </motion.div>
                         </div>

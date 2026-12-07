@@ -574,6 +574,7 @@ export default function KitchenConfigurator(props) {
         setp("s", sel.stone.i >= 0 ? `${sel.stone.g}.${sel.stone.i}` : null)
         const qs = q.toString()
         window.history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash)
+        try { if (qs) localStorage.setItem("stosa-last-design", window.location.pathname + "?" + qs) } catch (e) {}
     }, [sel])
 
     const urls = useMemo(() => [photo, mask, shade], [photo, mask, shade])
