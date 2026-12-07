@@ -142,7 +142,7 @@ export default function IslandStudio(props) {
                 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
                 renderer.outputColorSpace = THREE.SRGBColorSpace
                 renderer.toneMapping = THREE.ACESFilmicToneMapping
-                renderer.toneMappingExposure = 1.05
+                renderer.toneMappingExposure = 0.92
                 renderer.shadowMap.enabled = true
                 renderer.shadowMap.type = THREE.PCFSoftShadowMap
                 renderer.domElement.style.width = "100%"
@@ -192,7 +192,7 @@ export default function IslandStudio(props) {
                 const doorMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0 })
                 const fluteBump = tex(fluteCanvas(), 26, 1, false)
                 const plinthMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.8 })
-                const tallMat = new THREE.MeshStandardMaterial({ color: 0xdcd6cc, roughness: 0.6 })
+                const tallMat = new THREE.MeshStandardMaterial({ color: 0xcfc8bc, roughness: 0.6 })
                 const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0b0b0b, roughness: 0.05, metalness: 0.2, clearcoat: 1 })
                 const metalMat = new THREE.MeshStandardMaterial({ color: 0x8a7354, roughness: 0.3, metalness: 1 })
                 const blackMetal = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.35, metalness: 0.8 })
@@ -332,7 +332,7 @@ export default function IslandStudio(props) {
                 applyDoor(0)
 
                 // orbit
-                let yaw = 0.55, pitch = 0.32, dist = 7.2
+                let yaw = 0.55, pitch = 0.27, dist = 9.2
                 let tYaw = yaw, tPitch = pitch
                 let userTime = -10
                 const place = () => {
@@ -345,7 +345,16 @@ export default function IslandStudio(props) {
                     renderer.setSize(W, Hh, false)
                     camera.aspect = W / Math.max(1, Hh)
                     // fit the island on narrow screens
-                    dist = camera.aspect < 0.9 ? 11.5 : camera.aspect < 1.3 ? 8.6 : 7.2
+                    if (camera.aspect < 0.9) {
+                        dist = 13
+                        target.set(0, 1.75, -0.25)
+                    } else if (camera.aspect < 1.3) {
+                        dist = 10.5
+                        target.set(-0.4, 1.1, -0.25)
+                    } else {
+                        dist = 9.2
+                        target.set(-1.25, 0.85, -0.25)
+                    }
                     camera.updateProjectionMatrix()
                     setW(W)
                 }
