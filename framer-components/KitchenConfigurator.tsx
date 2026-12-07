@@ -187,7 +187,7 @@ in vec2 vUv; out vec4 o;
 uniform sampler2D uPhoto, uMask, uShade;
 uniform int uDoorMat, uTallMat, uUpMat; uniform vec3 uDoorA, uDoorB, uTallA, uTallB, uUpA, uUpB; uniform float uKeepUp;
 uniform int uStoneType; uniform vec3 uSB, uSV, uSA; uniform vec3 uSP; // amt, scale, polish
-uniform mat3 uHTop, uHFall, uHBack;
+uniform mat3 uHTop, uHFall, uHBack, uHFront, uHUp, uHTall; uniform vec4 uView; uniform float uZoom;
 uniform float uMix; uniform vec3 uKeep;
 const vec2 RES = vec2(${IMG_W}.0, ${IMG_H}.0);
 const vec3 LW = vec3(0.2126,0.7152,0.0722);
@@ -248,7 +248,14 @@ vec3 stone(vec2 p){
   return col;
 }
 
-float flute(float x, float pitch){ float s = fract(x/pitch); return 0.9 + 0.13*smoothstep(0.0,0.5,s)*smoothstep(1.0,0.5,s); }
+// procedural flute (vertical half-round grooves), resolution independent and anti-aliased
+float flute(float u, float pitch){
+  float x = u/pitch; float s = fract(x);
+  float w = fwidth(x);
+  float prof = 0.78 + 0.22*pow(sin(3.14159*s), 0.7) + 0.07*(s-0.5);
+  float edge = 1.0 - 0.32*exp(-s*16.0) - 0.12*exp(-(1.0-s)*22.0);
+  return mix(prof*edge, 0.9, smoothstep(0.3, 0.85, w));
+}
 vec3 wood(vec2 px, vec3 a, vec3 b){
   float n = fbm(vec2(px.x*0.012, px.y*0.0018));
   float r = sin(px.x*0.11 + n*10.0);
@@ -258,9 +265,9 @@ vec3 wood(vec2 px, vec3 a, vec3 b){
 }
 
 // t = 0 at the top of the panel, 1 at the bottom
-vec3 finish(int mat, vec3 A, vec3 B, vec2 px, float E, float detail, float gap, bool fluted, vec3 env, float t){
+vec3 finish(int mat, vec3 A, vec3 B, vec2 px, float E, float detail, float gap, float fu, vec3 env, float t){
   vec3 alb = A; float d = gap;
-  if(mat==0){ d = fluted ? detail : gap*flute(px.x, 5.5); }
+  if(mat==0){ d = gap*flute(fu, 0.0105); }
   else if(mat==4){ alb = wood(px, A, B); }
   vec3 c = alb*E*d;
   if(mat==1){ c += env*0.012; }
@@ -280,12 +287,14 @@ vec3 finish(int mat, vec3 A, vec3 B, vec2 px, float E, float detail, float gap, 
 }
 
 void main(){
-  vec2 px = vUv*RES;
-  vec3 ph = toLin(texture(uPhoto, vUv).rgb);
-  vec3 m = texture(uMask, vUv).rgb;
-  vec3 sh = texture(uShade, vUv).rgb*2.0;
+  vec2 uv = uView.xy + vUv*uView.zw;
+  vec2 px = uv*RES;
+  vec3 ph = toLin(texture(uPhoto, uv).rgb);
+  if(uZoom > 1.01){ vec3 bl = toLin(textureLod(uPhoto, uv, 1.0).rgb); ph = max(ph + (ph-bl)*0.45*min(uZoom-1.0,1.0), 0.0); }
+  vec3 m = texture(uMask, uv).rgb;
+  vec3 sh = texture(uShade, uv).rgb*2.0;
   float L = lum(ph);
-  vec3 refl = toLin(texture(uPhoto, vUv, 5.5).rgb);
+  vec3 refl = toLin(textureLod(uPhoto, uv, 5.5).rgb);
   vec3 c = ph;
   // doors (peninsula + upper + back run, already fluted in the photo)
   bool upper = px.y < 515. && px.x < 1040.;
@@ -296,15 +305,16 @@ void main(){
     if(upper) t = (px.y-278.)/233.;
     else if(px.x > 1015.) t = (px.y-690.)/210.;
     else { float y0 = 703. + (px.x-145.)*0.0734; float y1 = 985. + (px.x-145.)*0.2826; t = (px.y-y0)/(y1-y0); }
-    vec3 v = upper ? finish(uUpMat, uUpA, uUpB, px, base/0.72, det, gap, true, refl, t)
-                   : finish(uDoorMat, uDoorA, uDoorB, px, base/0.72, det, gap, true, refl, t);
+    float fu = upper ? hom(uHUp, px).x : (px.x > 1015. ? px.x*0.0042 : hom(uHFront, px).x);
+    vec3 v = upper ? finish(uUpMat, uUpA, uUpB, px, base/0.72, det, gap, fu, refl, t)
+                   : finish(uDoorMat, uDoorA, uDoorB, px, base/0.72, det, gap, fu, refl, t);
     c = mix(c, v, m.r);
   }
   if(m.g>0.003 && uKeep.y<0.5){
     float base = max(sh.g*0.2134, 1e-3); float det = L/base;
     float gap = mix(det, 1.0, smoothstep(0.55, 0.85, det));
     float t = (px.y-280.)/660.;
-    vec3 v = finish(uTallMat, uTallA, uTallB, px, base/0.25, det, gap, false, refl, t);
+    vec3 v = finish(uTallMat, uTallA, uTallB, px, base/0.25, det, gap, hom(uHTall, px).x, refl, t);
     c = mix(c, v, m.g);
   }
   if(m.b>0.003 && uKeep.z<0.5){
@@ -356,11 +366,15 @@ function homography(src: number[][], dst: number[][]): number[] {
 
 const H_TOP = homography([[139, 701], [690, 742], [1016, 716], [465, 675]], [[0, 0], [2.8, 0], [2.8, 1.0], [0, 1.0]])
 const H_FALL = homography([[690, 742], [1016, 718], [1016, 1090], [690, 1139]], [[0, 0], [1.0, 0], [1.0, 0.9], [0, 0.9]])
+const H_FRONT = homography([[145, 703], [690, 743], [690, 1139], [145, 985]], [[0, 0], [2.6, 0], [2.6, 0.9], [0, 0.9]])
+const H_UP = homography([[432, 278], [1036, 317], [1036, 511], [432, 506]], [[0, 0], [2.4, 0], [2.4, 0.72], [0, 0.72]])
+const H_TALL = homography([[1092, 309], [1521, 252], [1521, 978], [1092, 901]], [[0, 0], [1.8, 0], [1.8, 2.4], [0, 2.4]])
 const H_BACK = homography([[137, 506], [1036, 511], [1036, 686], [137, 684]], [[0, 0], [3.3, 0], [3.3, 0.62], [0, 0.62]])
 
 type Sel = { door: { mat: number; sw: number }; up: { mat: number; sw: number }; tall: { mat: number; sw: number }; stone: { g: number; i: number } }
 
-function useGL(canvas: React.RefObject<HTMLCanvasElement>, urls: string[], sel: Sel, mix: number) {
+type View = { z: number; x: number; y: number }
+function useGL(canvas: React.RefObject<HTMLCanvasElement>, urls: string[], sel: Sel, mix: number, view: View, size: number) {
     const st = useRef<any>(null)
     const [ready, setReady] = useState(false)
     const [failed, setFailed] = useState(false)
@@ -411,6 +425,9 @@ function useGL(canvas: React.RefObject<HTMLCanvasElement>, urls: string[], sel: 
             gl.uniformMatrix3fv(gl.getUniformLocation(pr, "uHTop"), false, H_TOP)
             gl.uniformMatrix3fv(gl.getUniformLocation(pr, "uHFall"), false, H_FALL)
             gl.uniformMatrix3fv(gl.getUniformLocation(pr, "uHBack"), false, H_BACK)
+            gl.uniformMatrix3fv(gl.getUniformLocation(pr, "uHFront"), false, H_FRONT)
+            gl.uniformMatrix3fv(gl.getUniformLocation(pr, "uHUp"), false, H_UP)
+            gl.uniformMatrix3fv(gl.getUniformLocation(pr, "uHTall"), false, H_TALL)
             st.current = { gl, pr, tex }
             setReady(true)
         }).catch(() => alive && setFailed(true))
@@ -438,8 +455,11 @@ function useGL(canvas: React.RefObject<HTMLCanvasElement>, urls: string[], sel: 
         gl.uniform3fv(U("uSB"), hexLin(sn.base)); gl.uniform3fv(U("uSV"), hexLin(sn.vein)); gl.uniform3fv(U("uSA"), hexLin(sn.accent))
         gl.uniform3fv(U("uSP"), [sn.amt, sn.scale, sn.polish])
         gl.uniform1f(U("uMix"), mix)
+        const vw = 1 / view.z
+        gl.uniform4f(U("uView"), view.x - vw / 2, view.y - vw / 2, vw, vw)
+        gl.uniform1f(U("uZoom"), view.z)
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-    }, [ready, sel, mix])
+    }, [ready, sel, mix, view, size])
 
     return { ready, failed }
 }
@@ -557,18 +577,54 @@ export default function KitchenConfigurator(props) {
     }, [sel])
 
     const urls = useMemo(() => [photo, mask, shade], [photo, mask, shade])
-    const { ready, failed } = useGL(cv, urls, sel, compare ? 0 : 1)
+    const [view, setView] = useState<View>({ z: 1, x: 0.5, y: 0.5 })
+    const [size, setSize] = useState(0)
+    const { ready, failed } = useGL(cv, urls, sel, compare ? 0 : 1, view, size)
+    const clampView = (v: View): View => {
+        const h = 0.5 / v.z
+        return { z: v.z, x: Math.min(1 - h, Math.max(h, v.x)), y: Math.min(1 - h, Math.max(h, v.y)) }
+    }
+    const zoomTo = (z: number, fx = 0.5, fy = 0.5) =>
+        setView((v) => {
+            if (z <= 1) return { z: 1, x: 0.5, y: 0.5 }
+            const vw = 1 / v.z
+            const tx = v.x - vw / 2 + fx * vw, ty = v.y - vw / 2 + fy * vw
+            return clampView({ z, x: tx, y: ty })
+        })
+    const drag = useRef<{ x: number; y: number; vx: number; vy: number; moved: boolean } | null>(null)
+    const stageRef = useRef<HTMLDivElement>(null)
+    const onStageDown = (e: React.PointerEvent) => {
+        if (view.z <= 1) return
+        ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
+        drag.current = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }
+    }
+    const onStageMove = (e: React.PointerEvent) => {
+        const d = drag.current, el = stageRef.current
+        if (!d || !el) return
+        const r = el.getBoundingClientRect()
+        const dx = (e.clientX - d.x) / r.width / view.z, dy = (e.clientY - d.y) / r.height / view.z
+        if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 3) d.moved = true
+        setView(clampView({ z: view.z, x: d.vx - dx, y: d.vy - dy }))
+    }
+    const onStageUp = () => { drag.current = null }
+    const onStageDbl = (e: React.MouseEvent) => {
+        const el = stageRef.current
+        if (!el) return
+        const r = el.getBoundingClientRect()
+        if (view.z > 1) zoomTo(1)
+        else zoomTo(2.5, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height)
+    }
 
     useEffect(() => {
         const c = cv.current
         if (!c) return
         const dpr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1)
         const cw = narrow ? w : w - 380
-        const tw = Math.min(IMG_W, Math.round(cw * dpr))
+        const tw = Math.min(3200, Math.round(cw * dpr))
         if (c.width !== tw) {
             c.width = tw
             c.height = Math.round((tw * IMG_H) / IMG_W)
-            setSel((s) => ({ ...s }))
+            setSize(tw)
         }
     }, [w, narrow])
 
@@ -716,6 +772,21 @@ export default function KitchenConfigurator(props) {
                 <img src={photo} alt="STOSA 키친" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: ready ? 0 : 1, transition: "opacity .6s ease" }} />
                 <canvas ref={cv} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: failed ? "none" : "block" }} />
                 <canvas ref={ghost} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", opacity: 0 }} />
+                <div
+                    ref={stageRef}
+                    onPointerDown={onStageDown}
+                    onPointerMove={onStageMove}
+                    onPointerUp={onStageUp}
+                    onPointerCancel={onStageUp}
+                    onDoubleClick={onStageDbl}
+                    style={{ position: "absolute", inset: 0, cursor: view.z > 1 ? (drag.current ? "grabbing" : "grab") : "zoom-in", touchAction: view.z > 1 ? "none" : "auto" }}
+                />
+                <div style={{ position: "absolute", right: narrow ? 12 : 20, bottom: narrow ? 12 : 20, display: "flex", alignItems: "center", gap: 2, background: "rgba(255,255,255,0.86)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", borderRadius: 999, padding: 3 }}>
+                    {[["−", () => zoomTo(view.z <= 2 ? 1 : 2), view.z > 1], ["+", () => zoomTo(view.z < 2 ? 2 : 4), view.z < 4]].map(([t, f, on]: any) => (
+                        <button key={t} aria-label={t === "+" ? "확대" : "축소"} onClick={f} disabled={!on} style={{ width: 30, height: 30, borderRadius: 999, border: "none", background: "transparent", fontSize: 18, lineHeight: "30px", color: on ? "#111" : "#BBB", cursor: on ? "pointer" : "default", padding: 0 }}>{t}</button>
+                    ))}
+                    <span style={{ fontSize: 11, color: "#555", padding: "0 8px 0 2px", minWidth: 26, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{view.z === 1 ? "1×" : view.z + "×"}</span>
+                </div>
                 <button
                     onPointerDown={() => setCompare(true)}
                     onPointerUp={() => setCompare(false)}
@@ -729,7 +800,7 @@ export default function KitchenConfigurator(props) {
                 >
                     원본
                 </button>
-                <div style={{ position: "absolute", right: narrow ? 12 : 20, bottom: narrow ? 12 : 20, fontSize: 11, color: "rgba(255,255,255,0.9)", textShadow: "0 1px 6px rgba(0,0,0,0.35)", letterSpacing: "0.04em" }}>
+                <div style={{ position: "absolute", right: narrow ? 12 : 20, top: narrow ? 12 : 18, fontSize: 11, color: "rgba(255,255,255,0.92)", textShadow: "0 1px 6px rgba(0,0,0,0.35)", letterSpacing: "0.02em", pointerEvents: "none" }}>
                     실제 색상은 샘플로 확인하세요
                 </div>
             </div>
