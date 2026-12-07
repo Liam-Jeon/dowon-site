@@ -33,7 +33,7 @@ const INDEX: Entry[] = [
 ].map(([t, s, h, k]) => ({ t, s, h, k, g: "모델" }))
     .concat(
         [
-            ["디자인 스튜디오", "도어 마감과 상판을 직접 바꿔보기", "/configurator", "디자인 스튜디오 컨피규레이터 색상 조합 마감 상판 configurator"],
+            ["디자인 스튜디오", "도어 마감과 상판을 직접 바꿔보기", "/configurator", "디자인 스튜디오 컨피규레이터 색상 조합 마감 상판 configurator 골골이 플루티드 유광 무광 도장 pet 무늬목 유리"],
             ["컬렉션", "모던 · 클래식 전체 모델", "/collection", "컬렉션 모델 collection 모던 클래식"],
             ["브랜드", "1964년부터 이어온 STOSA 이야기", "/about", "브랜드 회사 역사 스토리 about heritage"],
             ["쇼룸", "방문 상담 · 위치 안내", "/#showroom", "쇼룸 위치 주소 지도 방문 showroom"],
@@ -178,15 +178,15 @@ export default function HeaderTools(props) {
             )}
             {(panel === "pin" || panel === "user") && (
                 <motion.div key="backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setPanel(null)}
-                    style={{ position: "fixed", inset: 0, zIndex: 9997, background: "rgba(0,0,0,0.04)" }} />
+                    style={{ position: "fixed", left: 0, right: 0, bottom: 0, top: 64, zIndex: 9997, background: "rgba(0,0,0,0.04)" }} />
             )}
             {panel === "pin" && (
                 <motion.div key="pin" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3, ease }} style={card}>
                     <div style={{ fontSize: 12, color: "#8A8A8A", marginBottom: 6 }}>Showroom</div>
                     <div style={{ fontSize: 22, letterSpacing: "-0.03em", marginBottom: 18 }}>STOSA 안양 쇼룸</div>
                     {row("주소", ADDRESS)}
-                    {row("전화", <a href={`tel:${PHONE}`} style={{ color: "#111" }}>{PHONE}</a>)}
-                    {row("이메일", <a href={`mailto:${EMAIL}`} style={{ color: "#111" }}>{EMAIL}</a>)}
+                    {row("전화", <a href={`tel:${PHONE}`} style={{ color: "#111", textDecoration: "none", borderBottom: "1px solid rgba(0,0,0,0.2)" }}>{PHONE}</a>)}
+                    {row("이메일", <a href={`mailto:${EMAIL}`} style={{ color: "#111", textDecoration: "none", borderBottom: "1px solid rgba(0,0,0,0.2)" }}>{EMAIL}</a>)}
                     {row("방문", "사전 예약 후 방문을 권해드립니다")}
                     <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
                         {pill(`https://map.naver.com/p/search/${mapQ}`, "네이버 지도", false, true)}
@@ -209,9 +209,9 @@ export default function HeaderTools(props) {
                         {last ? pill(last, "최근 디자인 이어보기", true) : pill("/configurator", "디자인 시작", true)}
                     </div>
                     <div style={{ marginTop: 22 }}>
-                        {row("상담", <a href="/#consult" onClick={() => setPanel(null)} style={{ color: "#111" }}>견적 · 설계 상담 신청</a>)}
-                        {row("전화", <a href={`tel:${PHONE}`} style={{ color: "#111" }}>{PHONE}</a>)}
-                        {row("이메일", <a href={`mailto:${EMAIL}`} style={{ color: "#111" }}>{EMAIL}</a>)}
+                        {row("상담", <a href="/#consult" onClick={() => setPanel(null)} style={{ color: "#111", textDecoration: "none", borderBottom: "1px solid rgba(0,0,0,0.2)" }}>견적 · 설계 상담 신청</a>)}
+                        {row("전화", <a href={`tel:${PHONE}`} style={{ color: "#111", textDecoration: "none", borderBottom: "1px solid rgba(0,0,0,0.2)" }}>{PHONE}</a>)}
+                        {row("이메일", <a href={`mailto:${EMAIL}`} style={{ color: "#111", textDecoration: "none", borderBottom: "1px solid rgba(0,0,0,0.2)" }}>{EMAIL}</a>)}
                     </div>
                 </motion.div>
             )}
