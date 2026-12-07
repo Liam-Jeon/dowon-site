@@ -10,6 +10,7 @@ import { addPropertyControls, ControlType, RenderTarget } from "framer"
  * using precomputed region masks and shading maps (no 3D, no rotation).
  */
 
+const FONT = `"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif`
 const IMG_W = 2000
 const IMG_H = 1283
 
@@ -21,54 +22,98 @@ const MATERIALS: Material[] = [
     {
         id: 0, key: "fluted", name: "골골이", sub: "플루티드 도장",
         swatches: [
-            { name: "퓨어 화이트", hex: "#E9E8E3" }, { name: "실크 그레이", hex: "#BDBAB3" },
-            { name: "샌드", hex: "#CDBCA2" }, { name: "세이지", hex: "#A3AD98" },
-            { name: "테라코타", hex: "#A8644A" }, { name: "차콜", hex: "#4A4A4A" },
-            { name: "네이비", hex: "#2C3442" }, { name: "블랙", hex: "#1E1E1E" },
+            { name: "퓨어 화이트", hex: "#E9E8E3" },
+            { name: "크림", hex: "#E6DECD" },
+            { name: "실크 그레이", hex: "#BDBAB3" },
+            { name: "샌드", hex: "#CDBCA2" },
+            { name: "모카", hex: "#8E7765" },
+            { name: "세이지", hex: "#A3AD98" },
+            { name: "올리브", hex: "#6F7258" },
+            { name: "테라코타", hex: "#A8644A" },
+            { name: "더스티 블루", hex: "#8796A3" },
+            { name: "차콜", hex: "#4A4A4A" },
+            { name: "네이비", hex: "#2C3442" },
+            { name: "블랙", hex: "#1E1E1E" },
         ],
     },
     {
         id: 1, key: "matt", name: "무광 도장", sub: "매트 래커",
         swatches: [
-            { name: "퓨어 화이트", hex: "#ECEBE6" }, { name: "아이보리", hex: "#E4DCCB" },
-            { name: "그레이지", hex: "#B5ADA2" }, { name: "클레이", hex: "#9C7E6A" },
-            { name: "올리브", hex: "#6E7056" }, { name: "포레스트", hex: "#33443A" },
-            { name: "미드나잇", hex: "#252B36" }, { name: "블랙", hex: "#1C1C1C" },
+            { name: "퓨어 화이트", hex: "#ECEBE6" },
+            { name: "아이보리", hex: "#E4DCCB" },
+            { name: "라이트 그레이", hex: "#C9C8C4" },
+            { name: "그레이지", hex: "#B5ADA2" },
+            { name: "캐시미어", hex: "#CFC3B3" },
+            { name: "클레이", hex: "#9C7E6A" },
+            { name: "러스트", hex: "#8A4E37" },
+            { name: "올리브", hex: "#6E7056" },
+            { name: "포레스트", hex: "#33443A" },
+            { name: "페트롤", hex: "#2F4B53" },
+            { name: "미드나잇", hex: "#252B36" },
+            { name: "블랙", hex: "#1C1C1C" },
         ],
     },
     {
         id: 2, key: "gloss", name: "유광 도장", sub: "하이글로스 래커",
         swatches: [
-            { name: "화이트", hex: "#EEEEEB" }, { name: "크림", hex: "#E8DFCC" },
-            { name: "펄 그레이", hex: "#A9A9A6" }, { name: "버건디", hex: "#5E1F27" },
-            { name: "보틀 그린", hex: "#1F3A30" }, { name: "네이비", hex: "#1C2738" },
-            { name: "앤트러사이트", hex: "#33363A" }, { name: "블랙", hex: "#151515" },
+            { name: "화이트", hex: "#EEEEEB" },
+            { name: "크림", hex: "#E8DFCC" },
+            { name: "샴페인 베이지", hex: "#D2C1A6" },
+            { name: "펄 그레이", hex: "#A9A9A6" },
+            { name: "스모크 블루", hex: "#5D6E7C" },
+            { name: "버건디", hex: "#5E1F27" },
+            { name: "테라 레드", hex: "#8B3A2B" },
+            { name: "보틀 그린", hex: "#1F3A30" },
+            { name: "페트롤", hex: "#22414A" },
+            { name: "네이비", hex: "#1C2738" },
+            { name: "앤트러사이트", hex: "#33363A" },
+            { name: "블랙", hex: "#151515" },
         ],
     },
     {
         id: 3, key: "pet", name: "PET", sub: "슈퍼매트 PET",
         swatches: [
-            { name: "스노우", hex: "#EDEDEA" }, { name: "캐시미어", hex: "#D8CFC1" },
-            { name: "라이트 그레이", hex: "#C3C3C0" }, { name: "토프", hex: "#8F8378" },
-            { name: "더스티 블루", hex: "#7D8C98" }, { name: "그래파이트", hex: "#46484B" },
+            { name: "스노우", hex: "#EDEDEA" },
+            { name: "밀크", hex: "#E7E2D7" },
+            { name: "캐시미어", hex: "#D8CFC1" },
+            { name: "라이트 그레이", hex: "#C3C3C0" },
+            { name: "스톤", hex: "#A6A099" },
+            { name: "토프", hex: "#8F8378" },
+            { name: "세이지", hex: "#9AA391" },
+            { name: "더스티 블루", hex: "#7D8C98" },
+            { name: "모스", hex: "#4F5644" },
+            { name: "그래파이트", hex: "#46484B" },
+            { name: "딥 브라운", hex: "#3D312A" },
             { name: "블랙", hex: "#202020" },
         ],
     },
     {
         id: 4, key: "wood", name: "무늬목", sub: "천연 베니어",
         swatches: [
-            { name: "화이트 오크", hex: "#CDB48F", hex2: "#A88D68" }, { name: "내추럴 오크", hex: "#B8925F", hex2: "#8A6639" },
-            { name: "스모크 오크", hex: "#8A7257", hex2: "#5B4733" }, { name: "티크", hex: "#9A6A3E", hex2: "#6C4424" },
-            { name: "월넛", hex: "#6E4E36", hex2: "#45301F" }, { name: "다크 월넛", hex: "#4A3426", hex2: "#2A1C13" },
+            { name: "애쉬 화이트", hex: "#D8C6A8", hex2: "#B9A482" },
+            { name: "화이트 오크", hex: "#CDB48F", hex2: "#A88D68" },
+            { name: "내추럴 오크", hex: "#B8925F", hex2: "#8A6639" },
+            { name: "허니 오크", hex: "#C08A4E", hex2: "#93622F" },
+            { name: "스모크 오크", hex: "#8A7257", hex2: "#5B4733" },
+            { name: "티크", hex: "#9A6A3E", hex2: "#6C4424" },
+            { name: "엘름", hex: "#8C6A4C", hex2: "#634631" },
+            { name: "월넛", hex: "#6E4E36", hex2: "#45301F" },
+            { name: "다크 월넛", hex: "#4A3426", hex2: "#2A1C13" },
             { name: "에보니", hex: "#3A3430", hex2: "#1B1816" },
         ],
     },
     {
         id: 5, key: "glass", name: "유리", sub: "래커드 글라스",
         swatches: [
-            { name: "엑스트라 화이트", hex: "#E6E8E6" }, { name: "샴페인", hex: "#C9B79A" },
-            { name: "브론즈", hex: "#6B5848" }, { name: "스모크 그레이", hex: "#55585A" },
-            { name: "딥 그린", hex: "#24372F" }, { name: "블랙", hex: "#121212" },
+            { name: "엑스트라 화이트", hex: "#E6E8E6" },
+            { name: "크림", hex: "#DDD5C4" },
+            { name: "샴페인", hex: "#C9B79A" },
+            { name: "로즈 골드", hex: "#B8907E" },
+            { name: "브론즈", hex: "#6B5848" },
+            { name: "스모크 그레이", hex: "#55585A" },
+            { name: "세이지", hex: "#7E8B7B" },
+            { name: "딥 그린", hex: "#24372F" },
+            { name: "블랙", hex: "#121212" },
         ],
     },
 ]
@@ -124,10 +169,11 @@ const STONE_GROUPS: { name: string; items: Stone[] }[] = [
 // sw / i = -1 keeps the original photographed finish
 const ORIGINAL = {
     door: { mat: 0, sw: -1 },
+    up: { mat: 0, sw: -1 },
     tall: { mat: 1, sw: -1 },
     stone: { g: 1, i: -1 },
 }
-const ORIGINAL_NAMES = { door: "기본 · 화이트 골골이", tall: "기본 · 콘크리트 그레이", stone: "기본 · 시멘트 그레이" }
+const ORIGINAL_NAMES = { up: "기본 · 화이트 골골이", door: "기본 · 화이트 골골이", tall: "기본 · 콘크리트 그레이", stone: "기본 · 시멘트 그레이" }
 
 /* ---------------- WebGL ---------------- */
 
@@ -139,7 +185,7 @@ const FS = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uPhoto, uMask, uShade;
-uniform int uDoorMat, uTallMat; uniform vec3 uDoorA, uDoorB, uTallA, uTallB;
+uniform int uDoorMat, uTallMat, uUpMat; uniform vec3 uDoorA, uDoorB, uTallA, uTallB, uUpA, uUpB; uniform float uKeepUp;
 uniform int uStoneType; uniform vec3 uSB, uSV, uSA; uniform vec3 uSP; // amt, scale, polish
 uniform mat3 uHTop, uHFall, uHBack;
 uniform float uMix; uniform vec3 uKeep;
@@ -211,17 +257,25 @@ vec3 wood(vec2 px, vec3 a, vec3 b){
   return mix(b, a, t);
 }
 
-vec3 finish(int mat, vec3 A, vec3 B, vec2 px, float E, float detail, float gap, bool fluted, vec3 refl){
-  vec3 alb = A; float spec = 0.0; float d = gap;
-  if(mat==0){ d = fluted ? detail : gap*flute(px.x, 5.5); spec = 0.01; }
-  else if(mat==1){ spec = 0.015; }
-  else if(mat==2){ spec = 0.09; }
-  else if(mat==3){ spec = 0.004; }
-  else if(mat==4){ alb = wood(px, A, B); spec = 0.02; }
-  else { spec = 0.16; }
+// t = 0 at the top of the panel, 1 at the bottom
+vec3 finish(int mat, vec3 A, vec3 B, vec2 px, float E, float detail, float gap, bool fluted, vec3 env, float t){
+  vec3 alb = A; float d = gap;
+  if(mat==0){ d = fluted ? detail : gap*flute(px.x, 5.5); }
+  else if(mat==4){ alb = wood(px, A, B); }
   vec3 c = alb*E*d;
-  c += refl*spec;
-  if(mat==2||mat==5){ c += vec3(pow(clamp(E-0.6,0.,1.),2.)*(mat==5?0.35:0.22)); }
+  if(mat==1){ c += env*0.012; }
+  else if(mat==3){ c *= 0.985; }
+  else if(mat==4){ c += env*0.015; }
+  else if(mat==2 || mat==5){
+    // lacquer / glass: deeper diffuse, soft room reflection, a sky sheen that fades down the panel
+    float k = (mat==5 ? 1.0 : 0.75) * (1.0 - 0.75*clamp(lum(alb)*1.4, 0., 1.));
+    c *= mix(1.0, 0.86, k);
+    float fres = mix(0.025, 0.06, k);
+    c += env*fres*gap;
+    float sheen = pow(1.0-clamp(t,0.,1.), 4.0)*0.06*k;
+    float streak = smoothstep(0.93, 1.0, sin(px.x*0.0105 + px.y*0.0042 + 0.7))*0.05*k;
+    c += vec3(sheen + streak)*smoothstep(0.4, 0.9, gap);
+  }
   return c;
 }
 
@@ -231,19 +285,26 @@ void main(){
   vec3 m = texture(uMask, vUv).rgb;
   vec3 sh = texture(uShade, vUv).rgb*2.0;
   float L = lum(ph);
-  vec3 refl = toLin(texture(uPhoto, vec2(vUv.x, clamp(vUv.y-0.09,0.,1.)), 2.5).rgb);
+  vec3 refl = toLin(texture(uPhoto, vUv, 5.5).rgb);
   vec3 c = ph;
   // doors (peninsula + upper + back run, already fluted in the photo)
-  if(m.r>0.003 && uKeep.x<0.5){
+  bool upper = px.y < 515. && px.x < 1040.;
+  if(m.r>0.003 && ((upper && uKeepUp<0.5) || (!upper && uKeep.x<0.5))){
     float base = max(sh.r*0.6189, 1e-3); float det = L/base;
     float gap = mix(det, 1.0, smoothstep(0.62, 0.88, det));
-    vec3 v = finish(uDoorMat, uDoorA, uDoorB, px, base/0.72, det, gap, true, refl);
+    float t;
+    if(upper) t = (px.y-278.)/233.;
+    else if(px.x > 1015.) t = (px.y-690.)/210.;
+    else { float y0 = 703. + (px.x-145.)*0.0734; float y1 = 985. + (px.x-145.)*0.2826; t = (px.y-y0)/(y1-y0); }
+    vec3 v = upper ? finish(uUpMat, uUpA, uUpB, px, base/0.72, det, gap, true, refl, t)
+                   : finish(uDoorMat, uDoorA, uDoorB, px, base/0.72, det, gap, true, refl, t);
     c = mix(c, v, m.r);
   }
   if(m.g>0.003 && uKeep.y<0.5){
     float base = max(sh.g*0.2134, 1e-3); float det = L/base;
     float gap = mix(det, 1.0, smoothstep(0.55, 0.85, det));
-    vec3 v = finish(uTallMat, uTallA, uTallB, px, base/0.25, det, gap, false, refl);
+    float t = (px.y-280.)/660.;
+    vec3 v = finish(uTallMat, uTallA, uTallB, px, base/0.25, det, gap, false, refl, t);
     c = mix(c, v, m.g);
   }
   if(m.b>0.003 && uKeep.z<0.5){
@@ -297,7 +358,7 @@ const H_TOP = homography([[139, 701], [690, 742], [1016, 716], [465, 675]], [[0,
 const H_FALL = homography([[690, 742], [1016, 718], [1016, 1090], [690, 1139]], [[0, 0], [1.0, 0], [1.0, 0.9], [0, 0.9]])
 const H_BACK = homography([[137, 506], [1036, 511], [1036, 686], [137, 684]], [[0, 0], [3.3, 0], [3.3, 0.62], [0, 0.62]])
 
-type Sel = { door: { mat: number; sw: number }; tall: { mat: number; sw: number }; stone: { g: number; i: number } }
+type Sel = { door: { mat: number; sw: number }; up: { mat: number; sw: number }; tall: { mat: number; sw: number }; stone: { g: number; i: number } }
 
 function useGL(canvas: React.RefObject<HTMLCanvasElement>, urls: string[], sel: Sel, mix: number) {
     const st = useRef<any>(null)
@@ -367,6 +428,9 @@ function useGL(canvas: React.RefObject<HTMLCanvasElement>, urls: string[], sel: 
         const dm = MATERIALS[sel.door.mat], ds = dm.swatches[Math.max(0, sel.door.sw)]
         const tm = MATERIALS[sel.tall.mat], ts = tm.swatches[Math.max(0, sel.tall.sw)]
         gl.uniform3fv(U("uKeep"), [sel.door.sw < 0 ? 1 : 0, sel.tall.sw < 0 ? 1 : 0, sel.stone.i < 0 ? 1 : 0])
+        const um = MATERIALS[sel.up.mat], us = um.swatches[Math.max(0, sel.up.sw)]
+        gl.uniform1f(U("uKeepUp"), sel.up.sw < 0 ? 1 : 0)
+        gl.uniform1i(U("uUpMat"), um.id); gl.uniform3fv(U("uUpA"), hexLin(us.hex)); gl.uniform3fv(U("uUpB"), hexLin(us.hex2 || us.hex))
         gl.uniform1i(U("uDoorMat"), dm.id); gl.uniform3fv(U("uDoorA"), hexLin(ds.hex)); gl.uniform3fv(U("uDoorB"), hexLin(ds.hex2 || ds.hex))
         gl.uniform1i(U("uTallMat"), tm.id); gl.uniform3fv(U("uTallA"), hexLin(ts.hex)); gl.uniform3fv(U("uTallB"), hexLin(ts.hex2 || ts.hex))
         const sn = STONE_GROUPS[sel.stone.g].items[Math.max(0, sel.stone.i)]
@@ -438,12 +502,19 @@ export default function KitchenConfigurator(props) {
         accent = "#111111",
     } = props
     const onCanvas = RenderTarget.current() === RenderTarget.canvas
+    useEffect(() => {
+        if (typeof document === "undefined" || document.getElementById("pretendard-css")) return
+        const l = document.createElement("link")
+        l.id = "pretendard-css"; l.rel = "stylesheet"
+        l.href = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+        document.head.appendChild(l)
+    }, [])
     const wrap = useRef<HTMLDivElement>(null)
     const cv = useRef<HTMLCanvasElement>(null)
     const ghost = useRef<HTMLCanvasElement>(null)
     const [w, setW] = useState(1200)
     const [tab, setTab] = useState<"door" | "stone">("door")
-    const [target, setTarget] = useState<"door" | "tall">("door")
+    const [target, setTarget] = useState<"door" | "up" | "tall">("door")
     const [sel, setSel] = useState<Sel>(ORIGINAL)
     const [compare, setCompare] = useState(false)
     const [stoneGroup, setStoneGroup] = useState(1)
@@ -463,10 +534,11 @@ export default function KitchenConfigurator(props) {
         if (typeof window === "undefined") return
         const q = new URLSearchParams(window.location.search)
         const two = (v: string | null) => (v && /^\d+\.\d+$/.test(v) ? v.split(".").map(Number) : null)
-        const d = two(q.get("d")), t = two(q.get("t")), st = two(q.get("s"))
-        if (!d && !t && !st) return
+        const d = two(q.get("d")), t = two(q.get("t")), st = two(q.get("s")), u = two(q.get("u"))
+        if (!d && !t && !st && !u) return
         setSel((x) => ({
             door: d && MATERIALS[d[0]]?.swatches[d[1]] ? { mat: d[0], sw: d[1] } : x.door,
+            up: u && MATERIALS[u[0]]?.swatches[u[1]] ? { mat: u[0], sw: u[1] } : x.up,
             tall: t && MATERIALS[t[0]]?.swatches[t[1]] ? { mat: t[0], sw: t[1] } : x.tall,
             stone: st && STONE_GROUPS[st[0]]?.items[st[1]] ? { g: st[0], i: st[1] } : x.stone,
         }))
@@ -477,6 +549,7 @@ export default function KitchenConfigurator(props) {
         const q = new URLSearchParams(window.location.search)
         const setp = (k: string, v: string | null) => (v ? q.set(k, v) : q.delete(k))
         setp("d", sel.door.sw >= 0 ? `${sel.door.mat}.${sel.door.sw}` : null)
+        setp("u", sel.up.sw >= 0 ? `${sel.up.mat}.${sel.up.sw}` : null)
         setp("t", sel.tall.sw >= 0 ? `${sel.tall.mat}.${sel.tall.sw}` : null)
         setp("s", sel.stone.i >= 0 ? `${sel.stone.g}.${sel.stone.i}` : null)
         const qs = q.toString()
@@ -517,10 +590,10 @@ export default function KitchenConfigurator(props) {
     }
 
     const mats = MATERIALS
-    const cur = target === "door" ? sel.door : sel.tall
+    const cur = sel[target]
     const curMat = mats[cur.mat]
     const setCur = (mat: number, sw: number) =>
-        apply((s) => (target === "door" ? { ...s, door: { mat, sw } } : { ...s, tall: { mat, sw } }))
+        apply((s) => ({ ...s, [target]: { mat, sw } }))
     const stoneSel = sel.stone.i < 0 ? null : STONE_GROUPS[sel.stone.g].items[sel.stone.i]
 
     const label = (t: string, sub?: string) => (
@@ -547,14 +620,15 @@ export default function KitchenConfigurator(props) {
     )
 
     const summary = [
-        ["도어", sel.door.sw < 0 ? ORIGINAL_NAMES.door : `${mats[sel.door.mat].name} · ${mats[sel.door.mat].swatches[sel.door.sw].name}`],
+        ["상부장", sel.up.sw < 0 ? ORIGINAL_NAMES.up : `${mats[sel.up.mat].name} · ${mats[sel.up.mat].swatches[sel.up.sw].name}`],
+        ["하부장", sel.door.sw < 0 ? ORIGINAL_NAMES.door : `${mats[sel.door.mat].name} · ${mats[sel.door.mat].swatches[sel.door.sw].name}`],
         ["키큰장", sel.tall.sw < 0 ? ORIGINAL_NAMES.tall : `${mats[sel.tall.mat].name} · ${mats[sel.tall.mat].swatches[sel.tall.sw].name}`],
         ["상판", stoneSel ? stoneSel.name : ORIGINAL_NAMES.stone],
     ]
     const query = encodeURIComponent(summary.map((s) => `${s[0]}: ${s[1]}`).join(" / "))
 
     const panel = (
-        <div style={{ display: "flex", flexDirection: "column", gap: 26, padding: narrow ? "24px 20px 28px" : "36px 32px", boxSizing: "border-box", width: narrow ? "100%" : 380, fontFamily: "inherit" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 26, padding: narrow ? "24px 20px 28px" : "36px 32px", boxSizing: "border-box", width: narrow ? "100%" : 380, fontFamily: FONT }}>
             <div style={{ display: "flex", borderBottom: "1px solid rgba(0,0,0,0.1)" }}>
                 {[["door", "도어"], ["stone", "상판"]].map(([k, t]) => (
                     <button key={k} onClick={() => setTab(k as any)} style={{
@@ -573,7 +647,7 @@ export default function KitchenConfigurator(props) {
                         <div>
                             {label("적용 위치")}
                             <div style={{ display: "flex", background: "#F2F1EF", borderRadius: 999, padding: 3 }}>
-                                {[["door", "하부 · 상부장"], ["tall", "키큰장"]].map(([k, t]) => (
+                                {[["up", "상부장"], ["door", "하부장"], ["tall", "키큰장"]].map(([k, t]) => (
                                     <button key={k} onClick={() => setTarget(k as any)} style={{
                                         flex: 1, height: 34, borderRadius: 999, border: "none", cursor: "pointer", fontSize: 13,
                                         background: target === k ? "#fff" : "transparent", color: target === k ? "#111" : "#777",
@@ -637,7 +711,7 @@ export default function KitchenConfigurator(props) {
     )
 
     return (
-        <div ref={wrap} style={{ width: "100%", display: "flex", flexDirection: narrow ? "column" : "row", background: "#fff", fontFamily: "inherit", color: "#111" }}>
+        <div ref={wrap} className="stosa-kc" style={{ width: "100%", display: "flex", flexDirection: narrow ? "column" : "row", background: "#fff", fontFamily: FONT, color: "#111" }}>
             <div style={{ position: "relative", flex: narrow ? "none" : 1, width: narrow ? "100%" : "auto", aspectRatio: `${IMG_W} / ${IMG_H}`, background: "#E9E7E4", overflow: "hidden", alignSelf: "flex-start" }}>
                 <img src={photo} alt="STOSA 키친" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: ready ? 0 : 1, transition: "opacity .6s ease" }} />
                 <canvas ref={cv} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: failed ? "none" : "block" }} />
@@ -653,13 +727,14 @@ export default function KitchenConfigurator(props) {
                         fontSize: 12, color: "#111", cursor: "pointer", letterSpacing: "0.02em", userSelect: "none", touchAction: "none",
                     }}
                 >
-                    {compare ? "원본 사진" : "누르고 있으면 원본 비교"}
+                    원본
                 </button>
                 <div style={{ position: "absolute", right: narrow ? 12 : 20, bottom: narrow ? 12 : 20, fontSize: 11, color: "rgba(255,255,255,0.9)", textShadow: "0 1px 6px rgba(0,0,0,0.35)", letterSpacing: "0.04em" }}>
                     실제 색상은 샘플로 확인하세요
                 </div>
             </div>
             {panel}
+            <style>{`.stosa-kc button, .stosa-kc a { font-family: ${FONT}; -webkit-font-smoothing: antialiased; } .stosa-kc ::-webkit-scrollbar { display: none; }`}</style>
         </div>
     )
 }
