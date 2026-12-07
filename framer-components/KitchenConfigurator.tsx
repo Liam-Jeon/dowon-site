@@ -715,7 +715,7 @@ export default function KitchenConfigurator(props) {
                         </div>
                         <div>
                             {label("마감", cur.sw < 0 ? "" : curMat.sub)}
-                            <div style={{ display: "flex", flexWrap: narrow ? "nowrap" : "wrap", overflowX: narrow ? "auto" : "visible", gap: 8, scrollbarWidth: "none" }}>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                                 {mats.map((m, i) => chip(cur.sw >= 0 && cur.mat === i, m.name, () => setCur(i, Math.max(0, Math.min(cur.sw, m.swatches.length - 1))), m.key))}
                             </div>
                         </div>
@@ -732,7 +732,7 @@ export default function KitchenConfigurator(props) {
                     <motion.div key="stone" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease }} style={{ display: "flex", flexDirection: "column", gap: 26 }}>
                         <div>
                             {label("소재")}
-                            <div style={{ display: "flex", flexWrap: narrow ? "nowrap" : "wrap", overflowX: narrow ? "auto" : "visible", gap: 8, scrollbarWidth: "none" }}>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                                 {STONE_GROUPS.map((g, i) => chip(stoneGroup === i, g.name, () => setStoneGroup(i), g.name))}
                             </div>
                         </div>
