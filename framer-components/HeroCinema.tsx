@@ -29,6 +29,7 @@ export default function HeroCinema(props) {
     const { slides = [], interval = 7, accent = "#FFFFFF", primaryLabel, primaryLink, secondaryLabel, secondaryLink, eyebrow } = props
     const root = useRef<HTMLDivElement>(null)
     const [index, setIndex] = useState(0)
+    const [prev, setPrev] = useState(-1)
     const [paused, setPaused] = useState(false)
     const [openSpot, setOpenSpot] = useState<number | null>(null)
     const [size, setSize] = useState({ w: 1200, h: 800 })
@@ -49,7 +50,11 @@ export default function HeroCinema(props) {
     const go = useCallback(
         (i: number) => {
             setOpenSpot(null)
-            setIndex(((i % count) + count) % count)
+            setIndex((cur) => {
+                const nx = ((i % count) + count) % count
+                if (nx !== cur) setPrev(cur)
+                return nx
+            })
             setProgressKey((k) => k + 1)
         },
         [count]
@@ -137,32 +142,38 @@ export default function HeroCinema(props) {
         >
             {/* image layer */}
             <motion.div style={{ position: "absolute", inset: 0, scale: sink }}>
-                <AnimatePresence initial={false}>
-                    <motion.div
-                        key={index}
-                        initial={{ opacity: 0, clipPath: "inset(0% 0% 0% 100%)" }}
-                        animate={{ opacity: 1, clipPath: "inset(0% 0% 0% 0%)" }}
-                        exit={{ opacity: 0.6 }}
-                        transition={{ duration: 1.2, ease: [0.77, 0, 0.18, 1] }}
-                        style={{ position: "absolute", inset: 0 }}
-                    >
-                        <motion.div style={{ position: "absolute", inset: 0, x: imgX, y: imgY }}>
-                            <motion.img
-                                src={imgSrc}
-                                alt={slide.title}
-                                draggable={false}
-                                onLoad={(e) => {
-                                    const im = e.currentTarget
-                                    setNatural((n) => ({ ...n, [index]: { w: im.naturalWidth, h: im.naturalHeight } }))
-                                }}
-                                initial={{ scale: OVER * 1.08 }}
-                                animate={{ scale: OVER }}
-                                transition={{ duration: interval + 2, ease: "linear" }}
-                                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-                            />
+                {/* stacked crossfade: the incoming slide fades in above the outgoing one, so there is never a dip to black */}
+                {slides.map((sl: Slide, i: number) => {
+                    const on = i === index
+                    const was = i === prev
+                    return (
+                        <motion.div
+                            key={i}
+                            initial={false}
+                            animate={{ opacity: on || was ? 1 : 0 }}
+                            transition={on ? { duration: 1.8, ease: [0.45, 0, 0.2, 1] } : { duration: 0, delay: was ? 1.9 : 0 }}
+                            style={{ position: "absolute", inset: 0, zIndex: on ? 2 : was ? 1 : 0, willChange: "opacity" }}
+                        >
+                            <motion.div style={{ position: "absolute", inset: 0, x: imgX, y: imgY }}>
+                                <motion.img
+                                    src={src(sl.image)}
+                                    alt={sl.title}
+                                    draggable={false}
+                                    decoding="async"
+                                    loading={i === 0 ? "eager" : "lazy"}
+                                    onLoad={(e) => {
+                                        const im = e.currentTarget
+                                        setNatural((n) => ({ ...n, [i]: { w: im.naturalWidth, h: im.naturalHeight } }))
+                                    }}
+                                    initial={false}
+                                    animate={{ scale: on ? OVER : OVER * 1.07 }}
+                                    transition={on ? { duration: interval + 2.5, ease: [0.25, 0.1, 0.25, 1] } : { duration: 0, delay: was ? 1.9 : 0 }}
+                                    style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", willChange: "transform" }}
+                                />
+                            </motion.div>
                         </motion.div>
-                    </motion.div>
-                </AnimatePresence>
+                    )
+                })}
             </motion.div>
 
             {/* legibility gradients */}
@@ -236,13 +247,13 @@ export default function HeroCinema(props) {
 
             {/* copy */}
             <motion.div style={{ position: "absolute", left: pad, right: pad, bottom: narrow ? 120 : 132, x: txtX, y: lift, zIndex: 3, pointerEvents: "none", maxWidth: narrow ? "none" : 640 }}>
-                <div style={{ fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.8, marginBottom: 14 }}>{eyebrow}</div>
+                {eyebrow ? <div style={{ fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.8, marginBottom: 14 }}>{eyebrow}</div> : null}
                 <AnimatePresence mode="wait">
-                    <motion.div key={"t" + index} initial="hide" animate="show" exit="out">
+                    <motion.div key={"t" + index} initial="hide" animate="show" exit="out" transition={{ staggerChildren: 0.08 }}>
                         <div style={{ overflow: "hidden" }}>
                             <motion.div
-                                variants={{ hide: { y: "105%" }, show: { y: "0%" }, out: { y: "-105%" } }}
-                                transition={{ duration: 0.8, ease: [0.77, 0, 0.18, 1] }}
+                                variants={{ hide: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0 }, out: { opacity: 0, y: -6 } }}
+                                transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
                                 style={{ fontSize: narrow ? 13 : 14, fontWeight: 500, letterSpacing: "0.08em", marginBottom: 8, color: accent }}
                             >
                                 {slide.model}
@@ -250,16 +261,16 @@ export default function HeroCinema(props) {
                         </div>
                         <div style={{ overflow: "hidden" }}>
                             <motion.h1
-                                variants={{ hide: { y: "105%" }, show: { y: "0%" }, out: { y: "-105%" } }}
-                                transition={{ duration: 0.9, ease: [0.77, 0, 0.18, 1], delay: 0.05 }}
+                                variants={{ hide: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0 }, out: { opacity: 0, y: -6 } }}
+                                transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
                                 style={{ margin: 0, fontSize: narrow ? 28 : 40, lineHeight: 1.2, fontWeight: 600, maxWidth: 560, letterSpacing: "-0.02em", wordBreak: "keep-all" }}
                             >
                                 {slide.title}
                             </motion.h1>
                         </div>
                         <motion.p
-                            variants={{ hide: { opacity: 0, y: 12 }, show: { opacity: 0.88, y: 0 }, out: { opacity: 0 } }}
-                            transition={{ duration: 0.7, delay: 0.25 }}
+                            variants={{ hide: { opacity: 0, y: 12 }, show: { opacity: 0.88, y: 0 }, out: { opacity: 0, y: -4 } }}
+                            transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
                             style={{ margin: "14px 0 0", fontSize: narrow ? 14 : 16, lineHeight: 1.65, maxWidth: 520, wordBreak: "keep-all" }}
                         >
                             {slide.text}
@@ -338,7 +349,7 @@ export default function HeroCinema(props) {
 }
 
 addPropertyControls(HeroCinema, {
-    eyebrow: { type: ControlType.String, defaultValue: "Since 1964 · Made in Italy" },
+    eyebrow: { type: ControlType.String, defaultValue: "" },
     slides: {
         type: ControlType.Array,
         control: {
