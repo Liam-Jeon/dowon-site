@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useEffect, useRef, useState } from "react"
 import { motion, AnimatePresence, useMotionValue, useSpring } from "framer-motion"
-import { addPropertyControls, ControlType } from "framer"
+import { addPropertyControls, ControlType, RenderTarget } from "framer"
 
 type Item = { image: any; title: string; meta: string }
 
@@ -16,7 +16,9 @@ function src(img: any): string {
  * @framerSupportedLayoutHeight auto
  */
 export default function Lookbook(props) {
-    const { items = [], height = 560, color = "#111111", muteColor = "#6E6E6E" } = props
+    const { items = [], imageHeight = 520, color = "#111111", muteColor = "#6E6E6E" } = props
+    const height = Number(imageHeight) || 520
+    const onCanvas = RenderTarget.current() === RenderTarget.canvas
     const track = useRef<HTMLDivElement>(null)
     const wrap = useRef<HTMLDivElement>(null)
     const [w, setW] = useState(1200)
@@ -111,7 +113,7 @@ export default function Lookbook(props) {
                 {items.map((it: Item, i: number) => (
                     <motion.figure
                         key={i}
-                        initial={{ opacity: 0, y: 30 }}
+                        initial={onCanvas ? false : { opacity: 0, y: 30 }}
                         whileInView={{ opacity: 1, y: 0 }}
                         viewport={{ once: true, amount: 0.2 }}
                         transition={{ duration: 0.8, delay: Math.min(i, 5) * 0.06, ease: [0.22, 1, 0.36, 1] }}
@@ -228,7 +230,7 @@ addPropertyControls(Lookbook, {
             },
         },
     },
-    height: { type: ControlType.Number, defaultValue: 560, min: 240, max: 900 },
+    imageHeight: { type: ControlType.Number, title: "Image Height", defaultValue: 520, min: 240, max: 900 },
     color: { type: ControlType.Color, defaultValue: "#111111" },
     muteColor: { type: ControlType.Color, defaultValue: "#6E6E6E" },
 })
