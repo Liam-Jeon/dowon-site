@@ -428,10 +428,11 @@ function StoneDot({ s, on, onClick, size = 34 }: { s: Stone; on: boolean; onClic
  * @framerSupportedLayoutHeight auto
  */
 export default function KitchenConfigurator(props) {
+    const pick = (v: any, d: string) => (typeof v === "string" && v ? v : v && v.src ? String(v.src).split("?")[0] : d)
+    const photo = pick(props.photo, "https://framerusercontent.com/images/YUvfdQdYqevk9MQjlh9jJlFsa0M.jpg")
+    const mask = pick(props.mask, "https://framerusercontent.com/images/PP1R6N7Q9mWnKjSXEQBDeuxjnU.png")
+    const shade = pick(props.shade, "https://framerusercontent.com/images/7LCjNhnydOY0JIOJdtMvJCWTk.png")
     const {
-        photo = "https://framerusercontent.com/images/YUvfdQdYqevk9MQjlh9jJlFsa0M.jpg",
-        mask = "https://framerusercontent.com/images/PP1R6N7Q9mWnKjSXEQBDeuxjnU.png",
-        shade = "https://framerusercontent.com/images/7LCjNhnydOY0JIOJdtMvJCWTk.png",
         ctaLabel = "이 조합으로 상담 받기",
         ctaLink = "/#consult",
         accent = "#111111",
@@ -639,9 +640,9 @@ export default function KitchenConfigurator(props) {
 }
 
 addPropertyControls(KitchenConfigurator, {
-    photo: { type: ControlType.String, title: "Photo URL" },
-    mask: { type: ControlType.String, title: "Mask URL" },
-    shade: { type: ControlType.String, title: "Shade URL" },
+    photo: { type: ControlType.Image, title: "Photo" },
+    mask: { type: ControlType.Image, title: "Mask" },
+    shade: { type: ControlType.Image, title: "Shade" },
     ctaLabel: { type: ControlType.String, title: "CTA", defaultValue: "이 조합으로 상담 받기" },
     ctaLink: { type: ControlType.Link, title: "CTA Link" },
     accent: { type: ControlType.Color, title: "Accent", defaultValue: "#111111" },
