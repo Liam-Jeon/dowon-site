@@ -34,7 +34,8 @@ export default function FilmEmbed(props) {
                     className="fe-btn"
                     style={{ position: "absolute", inset: 0, width: "100%", height: "100%", padding: 0, border: 0, cursor: "pointer", background: "#111" }}
                 >
-                    <img src={img} alt="" loading="lazy" onError={(e) => { const t = e.currentTarget; if (!t.src.includes("hqdefault")) t.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` }} className="fe-img" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.86 }} />
+                    <img src={img} alt="" loading="lazy" onError={(e) => { const t = e.currentTarget; if (!t.src.includes("hqdefault")) t.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` }}
+                        onLoad={(e) => { const t = e.currentTarget; if (t.naturalWidth > 0 && t.naturalWidth <= 120 && !t.src.includes("hqdefault")) t.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` }} className="fe-img" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.86 }} />
                     <span style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45))" }} />
                     <span style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", display: "flex", alignItems: "center", gap: 14, color: "#fff" }}>
                         <span className="fe-ring" style={{ width: 64, height: 64, borderRadius: 999, border: "1px solid rgba(255,255,255,0.8)", display: "flex", alignItems: "center", justifyContent: "center", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", background: "rgba(255,255,255,0.08)" }}>
