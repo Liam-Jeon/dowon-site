@@ -37,12 +37,12 @@ export default function FilmEmbed(props) {
                     <img src={img} alt="" loading="lazy" onError={(e) => { const t = e.currentTarget; if (!t.src.includes("hqdefault")) t.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` }}
                         onLoad={(e) => { const t = e.currentTarget; if (t.naturalWidth > 0 && t.naturalWidth <= 120 && !t.src.includes("hqdefault")) t.src = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` }} className="fe-img" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.86 }} />
                     <span style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.45))" }} />
-                    <span style={{ position: "absolute", left: "50%", top: "50%", transform: "translate(-50%,-50%)", display: "flex", alignItems: "center", gap: 14, color: "#fff" }}>
-                        <span className="fe-ring" style={{ width: 64, height: 64, borderRadius: 999, border: "1px solid rgba(255,255,255,0.8)", display: "flex", alignItems: "center", justifyContent: "center", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", background: "rgba(255,255,255,0.08)" }}>
-                            <svg width="16" height="18" viewBox="0 0 16 18"><path d="M1 1l14 8-14 8z" fill="#fff" /></svg>
+                    <span style={{ position: "absolute", left: 28, bottom: 24, display: "flex", alignItems: "center", gap: 14, color: "#fff" }}>
+                        <span className="fe-ring" style={{ width: 52, height: 52, borderRadius: 999, border: "1px solid rgba(255,255,255,0.85)", display: "flex", alignItems: "center", justifyContent: "center", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", background: "rgba(255,255,255,0.08)" }}>
+                            <svg width="13" height="15" viewBox="0 0 16 18"><path d="M1 1l14 8-14 8z" fill="#fff" /></svg>
                         </span>
+                        <span style={{ fontSize: 13, letterSpacing: "0.01em" }}>{label}</span>
                     </span>
-                    <span style={{ position: "absolute", left: 28, bottom: 24, color: "#fff", fontSize: 13, letterSpacing: "0.01em", textAlign: "left" }}>{label}</span>
                     <style>{`.fe-img{transition:transform 1.2s cubic-bezier(.22,1,.36,1),opacity .6s}.fe-btn:hover .fe-img{transform:scale(1.03);opacity:.95}.fe-ring{transition:transform .5s cubic-bezier(.22,1,.36,1)}.fe-btn:hover .fe-ring{transform:scale(1.08)}`}</style>
                 </button>
             )}
