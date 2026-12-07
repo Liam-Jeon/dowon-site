@@ -373,6 +373,8 @@ export default function IslandStudio(props) {
                         target.set(-1.05, 1.0, -0.25)
                     }
                     pendants.visible = camera.aspect >= 0.9
+                    scene.fog.near = dist + 1.5
+                    scene.fog.far = dist + 12
                     camera.updateProjectionMatrix()
                     setW(W)
                 }
