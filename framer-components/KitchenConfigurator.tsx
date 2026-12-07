@@ -429,9 +429,9 @@ function StoneDot({ s, on, onClick, size = 34 }: { s: Stone; on: boolean; onClic
  */
 export default function KitchenConfigurator(props) {
     const {
-        photo = "https://framerusercontent.com/images/kitchen-base.jpg",
-        mask = "",
-        shade = "",
+        photo = "https://framerusercontent.com/images/YUvfdQdYqevk9MQjlh9jJlFsa0M.jpg",
+        mask = "https://framerusercontent.com/images/PP1R6N7Q9mWnKjSXEQBDeuxjnU.png",
+        shade = "https://framerusercontent.com/images/7LCjNhnydOY0JIOJdtMvJCWTk.png",
         ctaLabel = "이 조합으로 상담 받기",
         ctaLink = "/#consult",
         accent = "#111111",
