@@ -96,7 +96,7 @@ export default function HeroCinema(props) {
     const touch = useRef<number | null>(null)
 
     const slide: Slide = slides[index] || ({} as Slide)
-    const spots = parseSpots(slide.spots)
+    const spots: Spot[] = [] // hotspots removed for a calmer, editorial hero
     const nat = natural[index]
 
     // map image-space (0..1) to container px under object-fit: cover (+1.06 overscan for parallax)
