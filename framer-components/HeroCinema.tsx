@@ -252,7 +252,7 @@ export default function HeroCinema(props) {
                             <motion.h1
                                 variants={{ hide: { y: "105%" }, show: { y: "0%" }, out: { y: "-105%" } }}
                                 transition={{ duration: 0.9, ease: [0.77, 0, 0.18, 1], delay: 0.05 }}
-                                style={{ margin: 0, fontSize: narrow ? 32 : 56, lineHeight: 1.12, fontWeight: 600, letterSpacing: "-0.02em", wordBreak: "keep-all" }}
+                                style={{ margin: 0, fontSize: narrow ? 28 : 40, lineHeight: 1.2, fontWeight: 600, maxWidth: 560, letterSpacing: "-0.02em", wordBreak: "keep-all" }}
                             >
                                 {slide.title}
                             </motion.h1>
@@ -282,7 +282,7 @@ export default function HeroCinema(props) {
 
             {/* hint */}
             {spots.length > 0 && !narrow && (
-                <div style={{ position: "absolute", right: pad, top: 96, zIndex: 3, fontSize: 12, padding: "8px 14px", borderRadius: 999, background: "rgba(0,0,0,0.35)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", opacity: 0.9 }}>
+                <div style={{ position: "absolute", right: pad, top: 28, zIndex: 3, fontSize: 12, padding: "8px 14px", borderRadius: 999, background: "rgba(0,0,0,0.35)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", opacity: 0.9 }}>
                     + 를 눌러 디테일 살펴보기
                 </div>
             )}

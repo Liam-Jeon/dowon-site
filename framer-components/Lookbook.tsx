@@ -104,6 +104,7 @@ export default function Lookbook(props) {
                     gap: narrow ? 12 : 20,
                     overflowX: "auto",
                     scrollSnapType: hover ? "none" : "x mandatory",
+                    scrollPaddingLeft: narrow ? 20 : 48,
                     scrollbarWidth: "none",
                     padding: narrow ? "0 20px" : "0 48px",
                     cursor: hover ? "none" : "auto",
