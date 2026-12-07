@@ -708,9 +708,9 @@ function OptionImport({ siteId, onDone }) {
     const r = await send('preview', o);
     setPv(r);
     const rule = o?.gonggu_rule || (r.map.gonggu !== undefined ? { mode: 'column' } : { mode: 'split', count: 1 });
-    setOpts({ sheet: r.sheet, header_row: r.header_row, map: r.map, gonggu_rule: rule });
+    setOpts({ layout: r.layout, sheet: r.sheet, header_row: r.header_row, map: r.map, gonggu_rule: rule });
     if (!o?.gonggu_rule && rule.mode !== 'column') {
-      const r2 = await send('preview', { sheet: r.sheet, header_row: r.header_row, map: r.map, gonggu_rule: rule });
+      const r2 = await send('preview', { layout: r.layout, sheet: r.sheet, header_row: r.header_row, map: r.map, gonggu_rule: rule });
       setPv(r2);
     }
   });
@@ -739,19 +739,24 @@ function OptionImport({ siteId, onDone }) {
       동·호수(또는 동호 한 칸)만 있으면 되고, 타입·확장/구조옵션·색상·공구·부가옵션 열이 있으면 함께 넣습니다. 넣기 전에 결과를 미리 보여 드립니다.</p>` : null}
     ${file && !pv ? html`<${Loading} text=${`${file.name} 읽는 중`} />` : null}
     ${pv && opts ? html`
-      <div class="muted small">${file.name} · ${pv.auto_found ? '양식을 자동으로 찾았습니다. 아래 열 연결이 맞는지 확인하세요.' : '제목 줄을 찾지 못했습니다. 제목 줄과 열을 직접 골라 주세요.'}</div>
+      ${pv.layout === 'grid' ? html`<div class="banner"><b>골구도로 읽었습니다</b> (동마다 층 × 호 라인 그림).<br />
+        칸에 적힌 글자 = 그 세대 옵션(구조옵션 칸에 들어감), 빈 칸 = 「기본」. 동 위 「블록」 제목은 공구로 넣습니다.<br />
+        세대 없음으로 본 칸: P·필로티 표시 ${pv.grid.skipped_mark}칸 · 배경색이 다른 빈 칸(피난층 등) ${pv.grid.skipped_color}칸
+        <div class="btns"><button class="btn sm" onClick=${() => change({ layout: 'list', header_row: undefined, map: undefined, gonggu_rule: undefined })}>목록 표로 읽기</button></div></div>`
+    : html`<div class="muted small">${file.name} · ${pv.auto_found ? '양식을 자동으로 찾았습니다. 아래 열 연결이 맞는지 확인하세요.' : '제목 줄을 찾지 못했습니다. 제목 줄과 열을 직접 골라 주세요.'}
+        ${pv.grid_available ? html` <button class="linkbtn" onClick=${() => change({ layout: 'grid', map: undefined, gonggu_rule: undefined })}>골구도로 읽기</button>` : null}</div>`}
       <div class="form-grid">
         ${pv.sheets.length > 1 ? html`<label class="field"><span>시트</span><select value=${opts.sheet} onChange=${(e) => change({ sheet: +e.target.value, header_row: undefined, map: undefined })}>${pv.sheets.map((t) => html`<option value=${t.index}>${t.name} (${t.rows}줄)</option>`)}</select></label>` : null}
-        <label class="field"><span>제목 줄</span><select value=${opts.header_row} onChange=${(e) => change({ header_row: +e.target.value, map: undefined })}>${Array.from({ length: 20 }, (_, i) => html`<option value=${i}>${i + 1}번째 줄</option>`)}</select></label>
+        ${pv.layout === 'grid' ? null : html`<label class="field"><span>제목 줄</span><select value=${opts.header_row} onChange=${(e) => change({ header_row: +e.target.value, map: undefined })}>${Array.from({ length: 20 }, (_, i) => html`<option value=${i}>${i + 1}번째 줄</option>`)}</select></label>`}
       </div>
-      <div class="form-grid">${pv.fields.map((f) => html`<label class="field"><span>${f.label}</span>
+      ${pv.layout === 'grid' ? null : html`<div class="form-grid">${pv.fields.map((f) => html`<label class="field"><span>${f.label}</span>
         <select value=${opts.map[f.key] ?? ''} onChange=${(e) => setMap(f.key, e.target.value)}><option value="">(없음)</option>
           ${pv.header.map((h, i) => html`<option value=${i}>${colName(i)}열 · ${h || '(빈 제목)'}</option>`)}</select></label>`)}</div>
       <div class="tbl-scroll" tabindex="0" role="region" aria-label="표 (옆으로 밀어 보기)"><table tabindex="0" class="tbl compact"><thead><tr>${pv.header.map((h, i) => html`<th>${colName(i)} ${h}</th>`)}</tr></thead>
-        <tbody>${pv.sample.map((r) => html`<tr>${pv.header.map((_, i) => html`<td>${r[i] || ''}</td>`)}</tr>`)}</tbody></table></div>
+        <tbody>${pv.sample.map((r) => html`<tr>${pv.header.map((_, i) => html`<td>${r[i] || ''}</td>`)}</tr>`)}</tbody></table></div>`}
       <h3>공구</h3>
       <div class="chips">
-        ${opts.map.gonggu !== undefined ? html`<button type="button" class=${'chip' + (rule.mode === 'column' ? ' on' : '')} onClick=${() => change({ gonggu_rule: { mode: 'column' } })}>파일의 공구 열 사용</button>` : null}
+        ${opts.map.gonggu !== undefined ? html`<button type="button" class=${'chip' + (rule.mode === 'column' ? ' on' : '')} onClick=${() => change({ gonggu_rule: { mode: 'column' } })}>${pv.layout === 'grid' ? '파일의 블록대로' : '파일의 공구 열 사용'}</button>` : null}
         <button type="button" class=${'chip' + (rule.mode === 'split' ? ' on' : '')} onClick=${() => change({ gonggu_rule: { mode: 'split', count: rule.count || 2 } })}>동 순서대로 자동 나누기</button>
         <button type="button" class=${'chip' + (rule.mode === 'by_dong' ? ' on' : '')} onClick=${() => change({ gonggu_rule: { mode: 'by_dong', map: pv.dong_gonggu } })}>동별로 직접 정하기</button>
         <button type="button" class=${'chip' + (rule.mode === 'none' ? ' on' : '')} onClick=${() => change({ gonggu_rule: { mode: 'none' } })}>공구 안 바꿈</button>
@@ -764,7 +769,7 @@ function OptionImport({ siteId, onDone }) {
       <div class="kv"><span>세대</span><b>${pv.unit_count}세대 · 동 ${pv.dongs.length}개 (${pv.dongs.slice(0, 12).join(', ')}${pv.dongs.length > 12 ? ' …' : ''})</b></div>
       <div class="kv"><span>타입 × 구조옵션</span><b class="small">${pv.combos.map((c) => `${c.type || '타입 없음'}${c.struct_opt ? ' ' + c.struct_opt : ''} ${c.count}`).join(' · ')}</b></div>
       ${pv.issue_count ? html`<details><summary class="tx-fix small">읽지 못하거나 겹친 줄 ${pv.issue_count}개 (눌러서 보기)</summary>
-        ${pv.issues.map((x) => html`<div class="small">${x.row}번째 줄 · ${x.why} · ${x.text}</div>`)}</details>` : null}
+        ${pv.issues.map((x) => html`<div class="small">${x.row ? `${x.row}번째 줄 · ` : ""}${x.why} · ${x.text}</div>`)}</details>` : null}
       <div class="tbl-scroll" tabindex="0" role="region" aria-label="표 (옆으로 밀어 보기)"><table tabindex="0" class="tbl compact"><thead><tr><th>동</th><th>호</th><th>타입</th><th>구조옵션</th><th>색상</th><th>공구</th><th>부가옵션</th></tr></thead>
         <tbody>${pv.units.slice(0, 12).map((u) => html`<tr><td>${u.dong}</td><td>${u.ho}</td><td>${u.type ?? ''}</td><td>${u.struct_opt ?? ''}</td><td>${u.color ?? ''}</td><td>${u.gonggu ?? ''}</td><td>${u.extra_opt ?? ''}</td></tr>`)}</tbody></table></div>
       <div class="btns"><button class="btn primary" disabled=${busy || !pv.unit_count} onClick=${doImport}>${pv.unit_count}세대 넣기</button>

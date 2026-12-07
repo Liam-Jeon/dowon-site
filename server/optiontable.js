@@ -18,7 +18,13 @@ export const FIELDS = [
 
 const clean = (v) => {
   if (v === null || v === undefined) return '';
-  if (typeof v === 'object') v = v.result ?? v.text ?? (v.richText ? v.richText.map((t) => t.text).join('') : String(v));
+  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (typeof v === 'object') {
+    // 수식 칸: 계산된 값이 저장돼 있으면 그 값, 없으면 빈 칸 ('[object Object]' 로 읽히던 문제)
+    if ('formula' in v || 'sharedFormula' in v) v = v.result ?? '';
+    else v = v.text ?? (v.richText ? v.richText.map((t) => t.text).join('') : '');
+    if (v && typeof v === 'object') v = v.error ?? '';
+  }
   return String(v).replace(/\s+/g, ' ').trim();
 };
 
@@ -29,18 +35,23 @@ export async function readTables(buf) {
     await wb.xlsx.load(buf);
     return wb.worksheets.map((ws) => {
       const rows = [];
+      const fills = []; // 칸 배경색 (골구도에서 「세대 없음」 칸을 가려내는 데 씀)
       const n = Math.min(ws.rowCount, 20000);
       for (let r = 1; r <= n; r++) {
         const row = ws.getRow(r);
         const vals = [];
-        for (let c = 1; c <= Math.min(ws.columnCount, 80); c++) {
+        const fs = [];
+        for (let c = 1; c <= Math.min(ws.columnCount, 200); c++) {
           const cell = row.getCell(c);
           // 병합 셀은 왼쪽 위 칸의 값을 쓴다
           vals.push(clean(cell.isMerged && cell.master ? cell.master.value : cell.value));
+          const f = cell.fill;
+          fs.push(f && f.type === 'pattern' && f.pattern && f.pattern !== 'none' ? JSON.stringify(f.fgColor || {}) : '');
         }
         rows.push(vals);
+        fills.push(fs);
       }
-      return { name: ws.name, rows };
+      return { name: ws.name, rows, fills };
     }).filter((t) => t.rows.some((r) => r.some(Boolean)));
   }
   // CSV: UTF-8 이 아니면 한글 엑셀이 저장한 EUC-KR(CP949) 로 읽는다
@@ -192,12 +203,36 @@ export async function preview(buf, opts = {}) {
   const tables = await readTables(buf);
   if (!tables.length) return { ok: false, error: '파일에서 표를 찾지 못했습니다.' };
   const auto = detect(tables);
+  // 골구도(층 × 호 라인 그림)인지: 시트마다 골구도로 읽어 보고, 목록 표보다 세대가 많으면 골구도로
+  const grids = tables.map((x) => gridUnits(x));
+  const bestGrid = grids.reduce((b, g, i) => (g.units.length > (grids[b]?.units.length || 0) ? i : b), 0);
+  let layout = opts.layout;
+  if (!layout) {
+    const flatCount = auto ? extractUnits(tables[auto.sheet].rows, auto.headerRow, auto.map).units.length : 0;
+    layout = grids[bestGrid].units.length > flatCount ? 'grid' : 'list';
+  }
+  if (layout === 'grid') {
+    const sheet = opts.sheet !== undefined ? Number(opts.sheet) : bestGrid;
+    const g = grids[sheet] || grids[bestGrid];
+    return finish(tables, opts, {
+      layout, sheet, header_row: 0, header: [], map: g.units.some((u) => u.gonggu) ? { gonggu: -1 } : {}, auto_found: g.units.length > 0, sample: [],
+      units: g.units, issues: g.issues, issue_count: g.issue_count, grid: { skipped_color: g.skipped_color, skipped_mark: g.skipped_mark },
+    });
+  }
   const sheet = opts.sheet !== undefined ? Number(opts.sheet) : auto?.sheet ?? 0;
   const t = tables[sheet] || tables[0];
   const headerRow = opts.header_row !== undefined ? Number(opts.header_row) : (auto && auto.sheet === sheet ? auto.headerRow : 0);
   const header = t.rows[headerRow] || [];
   const map = opts.map || (auto && auto.sheet === sheet && auto.headerRow === headerRow ? auto.map : guessColumns(header));
   const { units, issues, issue_count: issueCount } = extractUnits(t.rows, headerRow, map);
+  return finish(tables, opts, {
+    layout, sheet, header_row: headerRow, header, map, auto_found: !!auto, sample: t.rows.slice(headerRow + 1, headerRow + 9),
+    units, issues, issue_count: issueCount, grid_available: grids[bestGrid].units.length > 0,
+  });
+}
+
+function finish(tables, opts, r) {
+  const { units } = r;
   const rule = opts.gonggu_rule || null;
   const finalUnits = applyGonggu(units, rule);
   const dongs = [...new Set(finalUnits.map((u) => u.dong))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
@@ -208,13 +243,93 @@ export async function preview(buf, opts = {}) {
   }
   return {
     ok: true,
+    ...r,
     sheets: tables.map((x, i) => ({ index: i, name: x.name, rows: x.rows.length })),
-    sheet, header_row: headerRow, header, map, fields: FIELDS.map(({ key, label }) => ({ key, label })),
-    auto_found: !!auto,
-    sample: t.rows.slice(headerRow + 1, headerRow + 9),
-    units: finalUnits, unit_count: finalUnits.length, issues, issue_count: issueCount,
+    fields: FIELDS.map(({ key, label }) => ({ key, label })),
+    units: finalUnits, unit_count: finalUnits.length,
     dongs, gonggu_values: [...new Set(finalUnits.map((u) => u.gonggu).filter(Boolean))],
     dong_gonggu: Object.fromEntries(dongs.map((d) => [d, finalUnits.find((u) => u.dong === d)?.gonggu || ''])),
     combos: [...combos.entries()].map(([k, n]) => ({ type: k.split('|')[0], struct_opt: k.split('|')[1], count: n })),
   };
+}
+
+// ───────── 골구도(가로 = 호 라인, 세로 = 층) 읽기 ─────────
+// 동마다: 「호」 줄(라인 번호) · 위쪽 「NNN동」 · 아래 「평형/타입」 줄 · 왼쪽 층 번호 칸.
+// 칸에 글자가 있으면 그 세대의 옵션(예: 주방 [리바트]), 비어 있으면 기본.
+// 세대가 없는 칸: P·필로티·- 이거나, 글자 없이 다른 칸과 배경색이 다른 칸(피난층·탑상 등).
+const NO_UNIT = /^(p|필로티|pilotis?|-|x|×|없음|무|피난|피난층|대피)$/i;
+const isInt = (v) => /^\d{1,3}$/.test(clean(v));
+export function gridUnits(table) {
+  const { rows, fills = [] } = table;
+  const fillAt = (r, c) => fills[r]?.[c] || '';
+  const units = [];
+  const issues = [];
+  let skippedColor = 0;
+  let skippedMark = 0;
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c++) {
+      if (!/^(호|호수|라인|호라인)$/.test(row[c])) continue;
+      if (c > 0 && row[c - 1] === row[c]) continue; // 병합된 같은 제목 칸
+      // 오른쪽으로 라인 번호
+      let k = c + 1;
+      while (k < row.length && row[k] === row[c]) k++;
+      const lines = [];
+      while (k < row.length && isInt(row[k])) { lines.push({ col: k, line: Number(row[k]) }); k++; }
+      if (!lines.length) continue;
+      const c0 = lines[0].col;
+      // 동: 바로 윗줄의 동 번호(구분 101) → 없으면 위로 올라가며 「NNN동」
+      let dong = '';
+      if (r > 0 && /^\d{2,4}$/.test(rows[r - 1][c0] || '')) dong = rows[r - 1][c0];
+      for (let u = r - 1; !dong && u >= Math.max(0, r - 60); u--) {
+        const m = (rows[u][c0] || '').match(/^(\d{2,4})\s*동$/);
+        if (m) dong = m[1];
+      }
+      if (!dong) { issues.push({ row: r + 1, text: row.filter(Boolean).slice(0, 6).join(' | '), why: '골구도에서 동 번호를 찾지 못함' }); continue; }
+      // 블록·공구 제목 (예: ■ [A1 블록] 101 ~ 106동) — 이 동보다 왼쪽에서 가장 가까운 것
+      let gonggu = '';
+      for (let u = r - 1; !gonggu && u >= Math.max(0, r - 60); u--) {
+        let best = -1;
+        rows[u].forEach((v, j) => { if (j <= c0 && /블[록럭]|공구/.test(v) && j > best) best = j; });
+        if (best >= 0) {
+          const m = rows[u][best].match(/\[?\s*([A-Za-z]?\d*\s*(블[록럭]|공구))\s*\]?/);
+          gonggu = (m ? m[1] : rows[u][best]).replace(/\s+/g, '');
+        }
+      }
+      // 아래로: 타입 줄과 층 줄
+      const types = {};
+      let seenFloor = false;
+      const cells = [];
+      for (let d = r + 1; d < rows.length; d++) {
+        const label = rows[d][c] || '';
+        if (/^(평형|타입|주택형|형별|type)$/i.test(label)) { for (const l of lines) types[l.col] = rows[d][l.col] || ''; continue; }
+        if (!label) { if (seenFloor) break; continue; }
+        if (!isInt(label) || Number(label) < 1) break;
+        seenFloor = true;
+        for (const l of lines) cells.push({ r: d, col: l.col, floor: Number(label), line: l.line });
+      }
+      if (!cells.length) continue;
+      // 이 동 격자에서 가장 흔한 배경색 = 보통 세대 칸
+      const cnt = new Map();
+      for (const x of cells) { const f = fillAt(x.r, x.col); cnt.set(f, (cnt.get(f) || 0) + 1); }
+      const normal = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0][0];
+      for (const x of cells) {
+        const v = clean(rows[x.r][x.col]);
+        if (NO_UNIT.test(v)) { skippedMark++; continue; }
+        if (!v && fillAt(x.r, x.col) !== normal) { skippedColor++; continue; }
+        const ho = `${x.floor}${String(x.line).padStart(2, '0')}`;
+        units.push({
+          dong, ho, type: types[x.col] || '', struct_opt: v || '기본', color: undefined, gonggu: gonggu || undefined,
+          extra_opt: undefined, excluded: undefined, floor: x.floor,
+        });
+      }
+    }
+  }
+  const byKey = new Map();
+  for (const u of units) {
+    const key = `${u.dong}-${u.ho}`;
+    if (byKey.has(key)) issues.push({ row: 0, text: key, why: '같은 세대가 두 번 있음 (뒤의 것을 씀)' });
+    byKey.set(key, u);
+  }
+  return { units: [...byKey.values()], issues: issues.slice(0, 50), issue_count: issues.length, skipped_color: skippedColor, skipped_mark: skippedMark };
 }
