@@ -222,6 +222,21 @@ export default function IslandStudio(props) {
                 wall.receiveShadow = true
                 scene.add(wall)
 
+                // soft contact shadow under the island
+                const cs = document.createElement("canvas")
+                cs.width = cs.height = 256
+                const cg = cs.getContext("2d")!
+                const grd = cg.createRadialGradient(128, 128, 10, 128, 128, 128)
+                grd.addColorStop(0, "rgba(0,0,0,0.55)")
+                grd.addColorStop(0.55, "rgba(0,0,0,0.18)")
+                grd.addColorStop(1, "rgba(0,0,0,0)")
+                cg.fillStyle = grd
+                cg.fillRect(0, 0, 256, 256)
+                const contact = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cs), transparent: true, depthWrite: false }))
+                contact.rotation.x = -Math.PI / 2
+                contact.position.y = 0.002
+                scene.add(contact)
+
                 // tall units along the wall
                 const tw = 0.6
                 for (let i = 0; i < 6; i++) {
@@ -301,17 +316,19 @@ export default function IslandStudio(props) {
                 }
 
                 // pendants
+                const pendants = new THREE.Group()
+                scene.add(pendants)
                 const glow = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd9a8, emissiveIntensity: 1.6, roughness: 0.4 })
                 for (const x of [-0.7, 0.7]) {
                     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 1.3, 6), blackMetal)
                     cord.position.set(x, 2.6, 0)
-                    scene.add(cord)
+                    pendants.add(cord)
                     const globe = new THREE.Mesh(new THREE.SphereGeometry(0.11, 40, 24), glow)
                     globe.position.set(x, 1.92, 0)
-                    scene.add(globe)
+                    pendants.add(globe)
                     const pl = new THREE.PointLight(0xffd6a0, 0.9, 3, 2)
                     pl.position.set(x, 1.82, 0)
-                    scene.add(pl)
+                    pendants.add(pl)
                 }
 
                 const applyTop = (i: number) => {
@@ -346,15 +363,16 @@ export default function IslandStudio(props) {
                     camera.aspect = W / Math.max(1, Hh)
                     // fit the island on narrow screens
                     if (camera.aspect < 0.9) {
-                        dist = 13
-                        target.set(0, 1.75, -0.25)
+                        dist = 15.5
+                        target.set(0.1, 1.95, -0.25)
                     } else if (camera.aspect < 1.3) {
-                        dist = 10.5
-                        target.set(-0.4, 1.1, -0.25)
+                        dist = 12
+                        target.set(-0.5, 1.15, -0.25)
                     } else {
-                        dist = 9.2
-                        target.set(-1.25, 0.85, -0.25)
+                        dist = 11
+                        target.set(-1.05, 1.0, -0.25)
                     }
+                    pendants.visible = camera.aspect >= 0.9
                     camera.updateProjectionMatrix()
                     setW(W)
                 }
