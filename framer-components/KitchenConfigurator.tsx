@@ -458,6 +458,31 @@ export default function KitchenConfigurator(props) {
         return () => ro.disconnect()
     }, [])
 
+    // shareable state: ?d=mat.sw&t=mat.sw&s=group.item
+    useEffect(() => {
+        if (typeof window === "undefined") return
+        const q = new URLSearchParams(window.location.search)
+        const two = (v: string | null) => (v && /^\d+\.\d+$/.test(v) ? v.split(".").map(Number) : null)
+        const d = two(q.get("d")), t = two(q.get("t")), st = two(q.get("s"))
+        if (!d && !t && !st) return
+        setSel((x) => ({
+            door: d && MATERIALS[d[0]]?.swatches[d[1]] ? { mat: d[0], sw: d[1] } : x.door,
+            tall: t && MATERIALS[t[0]]?.swatches[t[1]] ? { mat: t[0], sw: t[1] } : x.tall,
+            stone: st && STONE_GROUPS[st[0]]?.items[st[1]] ? { g: st[0], i: st[1] } : x.stone,
+        }))
+        if (st) setStoneGroup(st[0])
+    }, [])
+    useEffect(() => {
+        if (typeof window === "undefined" || onCanvas) return
+        const q = new URLSearchParams(window.location.search)
+        const setp = (k: string, v: string | null) => (v ? q.set(k, v) : q.delete(k))
+        setp("d", sel.door.sw >= 0 ? `${sel.door.mat}.${sel.door.sw}` : null)
+        setp("t", sel.tall.sw >= 0 ? `${sel.tall.mat}.${sel.tall.sw}` : null)
+        setp("s", sel.stone.i >= 0 ? `${sel.stone.g}.${sel.stone.i}` : null)
+        const qs = q.toString()
+        window.history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash)
+    }, [sel])
+
     const urls = useMemo(() => [photo, mask, shade], [photo, mask, shade])
     const { ready, failed } = useGL(cv, urls, sel, compare ? 0 : 1)
 
