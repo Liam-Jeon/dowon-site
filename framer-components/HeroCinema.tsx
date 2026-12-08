@@ -120,7 +120,9 @@ export default function HeroCinema(props) {
         return { left: ox + x * dw, top: oy + y * dh }
     }
 
-    const pad = narrow ? 20 : 48
+    const pad = narrow ? 20 : size.w >= 1200 ? Math.max(64, Math.round((size.w - 1280) / 2)) : 40
+    const titleSize = narrow ? 28 : size.w < 1200 ? 40 : Math.round(Math.min(64, Math.max(46, size.w * 0.034)))
+    const leadSize = narrow ? 15 : size.w < 1200 ? 16 : Math.round(Math.min(19, Math.max(17, size.w * 0.0118)))
     const imgSrc = src(slide.image)
 
     return (
@@ -246,7 +248,7 @@ export default function HeroCinema(props) {
             </AnimatePresence>
 
             {/* copy */}
-            <motion.div style={{ position: "absolute", left: pad, right: pad, bottom: narrow ? 120 : 132, x: txtX, y: lift, zIndex: 3, pointerEvents: "none", maxWidth: narrow ? "none" : 640 }}>
+            <motion.div style={{ position: "absolute", left: pad, right: pad, bottom: narrow ? 120 : 132, x: txtX, y: lift, zIndex: 3, pointerEvents: "none", maxWidth: narrow ? "none" : Math.round(titleSize * 13) }}>
                 {eyebrow ? <div style={{ fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.8, marginBottom: 14 }}>{eyebrow}</div> : null}
                 <AnimatePresence mode="wait">
                     <motion.div key={"t" + index} initial="hide" animate="show" exit="out" transition={{ staggerChildren: 0.08 }}>
@@ -254,7 +256,7 @@ export default function HeroCinema(props) {
                             <motion.div
                                 variants={{ hide: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0 }, out: { opacity: 0, y: -6 } }}
                                 transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-                                style={{ fontSize: narrow ? 13 : 14, fontWeight: 500, letterSpacing: "0.08em", marginBottom: 8, color: accent }}
+                                style={{ fontSize: narrow ? 13 : 15, fontWeight: 500, letterSpacing: "0.08em", marginBottom: 10, color: accent }}
                             >
                                 {slide.model}
                             </motion.div>
@@ -263,7 +265,7 @@ export default function HeroCinema(props) {
                             <motion.h1
                                 variants={{ hide: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0 }, out: { opacity: 0, y: -6 } }}
                                 transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
-                                style={{ margin: 0, fontSize: narrow ? 28 : 40, lineHeight: 1.2, fontWeight: 600, maxWidth: 560, letterSpacing: "-0.02em", wordBreak: "keep-all" }}
+                                style={{ margin: 0, fontSize: titleSize, lineHeight: 1.2, fontWeight: narrow ? 600 : 500, letterSpacing: "-0.03em", wordBreak: "keep-all", textWrap: "balance" } as any}
                             >
                                 {slide.title}
                             </motion.h1>
@@ -271,13 +273,13 @@ export default function HeroCinema(props) {
                         <motion.p
                             variants={{ hide: { opacity: 0, y: 12 }, show: { opacity: 0.88, y: 0 }, out: { opacity: 0, y: -4 } }}
                             transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-                            style={{ margin: "14px 0 0", fontSize: narrow ? 14 : 16, lineHeight: 1.65, maxWidth: 520, wordBreak: "keep-all" }}
+                            style={{ margin: "16px 0 0", fontSize: leadSize, lineHeight: 1.7, maxWidth: Math.round(leadSize * 34), wordBreak: "keep-all", textWrap: "pretty" } as any}
                         >
                             {slide.text}
                         </motion.p>
                     </motion.div>
                 </AnimatePresence>
-                <div style={{ display: "flex", gap: 10, marginTop: 24, pointerEvents: "auto", flexWrap: "wrap" }}>
+                <div style={{ display: "flex", gap: 10, marginTop: narrow ? 24 : 32, pointerEvents: "auto", flexWrap: "wrap" }}>
                     {primaryLabel && (
                         <a href={primaryLink} style={{ padding: "13px 22px", borderRadius: 999, background: "#fff", color: "#111", fontSize: 14, fontWeight: 600, textDecoration: "none" }}>
                             {primaryLabel}

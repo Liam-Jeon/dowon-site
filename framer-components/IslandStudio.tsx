@@ -467,7 +467,7 @@ export default function IslandStudio(props) {
         background: active ? "#fff" : "rgba(255,255,255,0.55)",
         backdropFilter: "blur(10px)",
         WebkitBackdropFilter: "blur(10px)",
-        fontSize: 12.5,
+        fontSize: 13,
         color: "#111",
         cursor: "pointer",
         whiteSpace: "nowrap",
@@ -534,7 +534,7 @@ export default function IslandStudio(props) {
                         ["도어", DOORS, door, setDoor],
                     ].map(([label, list, val, set]: any) => (
                         <div key={label} style={{ display: "flex", alignItems: "center", gap: 8, overflowX: "auto", scrollbarWidth: "none" }}>
-                            <span style={{ fontSize: 11, letterSpacing: "0.12em", color: "#777", width: 34, flex: "0 0 auto" }}>{label}</span>
+                            <span style={{ fontSize: 12, letterSpacing: "0.12em", color: "#777", width: 34, flex: "0 0 auto" }}>{label}</span>
                             {list.map((f: Finish, i: number) => (
                                 <button key={f.name} onClick={() => set(i)} style={chip(val === i)}>
                                     <span style={swatch(f)} />

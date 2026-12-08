@@ -674,7 +674,7 @@ export default function KitchenConfigurator(props) {
 
     const label = (t: string, sub?: string) => (
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 14 }}>
-            <span style={{ fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase", color: "#8A8A8A" }}>{t}</span>
+            <span style={{ fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase", color: "#8A8A8A" }}>{t}</span>
             {sub && <span style={{ fontSize: 13, color: "#111" }}>{sub}</span>}
         </div>
     )
@@ -805,7 +805,7 @@ export default function KitchenConfigurator(props) {
                     {[["−", () => zoomTo(view.z <= 2 ? 1 : 2), view.z > 1], ["+", () => zoomTo(view.z < 2 ? 2 : 4), view.z < 4]].map(([t, f, on]: any) => (
                         <button key={t} aria-label={t === "+" ? "확대" : "축소"} onClick={f} disabled={!on} style={{ width: 30, height: 30, borderRadius: 999, border: "none", background: "transparent", fontSize: 18, lineHeight: "30px", color: on ? "#111" : "#BBB", cursor: on ? "pointer" : "default", padding: 0 }}>{t}</button>
                     ))}
-                    <span style={{ fontSize: 11, color: "#555", padding: "0 8px 0 2px", minWidth: 26, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{view.z === 1 ? "1×" : view.z + "×"}</span>
+                    <span style={{ fontSize: 12, color: "#555", padding: "0 8px 0 2px", minWidth: 26, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{view.z === 1 ? "1×" : view.z + "×"}</span>
                 </div>
                 <button
                     onPointerDown={() => setCompare(true)}
@@ -820,7 +820,7 @@ export default function KitchenConfigurator(props) {
                 >
                     원본
                 </button>
-                <div style={{ position: "absolute", right: narrow ? 12 : 20, top: narrow ? 12 : 18, fontSize: 11, color: "rgba(255,255,255,0.92)", textShadow: "0 1px 6px rgba(0,0,0,0.35)", letterSpacing: "0.02em", pointerEvents: "none" }}>
+                <div style={{ position: "absolute", right: narrow ? 12 : 20, top: narrow ? 12 : 18, fontSize: 12, color: "rgba(255,255,255,0.92)", textShadow: "0 1px 6px rgba(0,0,0,0.35)", letterSpacing: "0.02em", pointerEvents: "none" }}>
                     실제 색상은 샘플로 확인하세요
                 </div>
             </div>

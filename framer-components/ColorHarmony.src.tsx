@@ -525,7 +525,7 @@ export default function ColorHarmony(props) {
     }
 
     const pad = phone ? 20 : narrow ? 32 : 40
-    const lab11 = { fontSize: 11, letterSpacing: "0.16em", textTransform: "uppercase" as const, color: "#8A8A8A" }
+    const lab11 = { fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase" as const, color: "#8A8A8A" }
     const pill = (on: boolean) => ({
         height: 34, padding: "0 14px", borderRadius: 999, cursor: "pointer", fontSize: 13, whiteSpace: "nowrap" as const, fontFamily: FONT,
         border: on ? `1px solid ${accent}` : "1px solid rgba(0,0,0,0.12)", background: on ? accent : "transparent", color: on ? "#fff" : "#222",
@@ -586,7 +586,7 @@ export default function ColorHarmony(props) {
                         <button key={s.k} onClick={() => { setScheme(s.k); setOver({}); setActive(null) }} style={pill(scheme === s.k)}>{s.t}</button>
                     ))}
                 </div>
-                <div style={{ fontSize: 12.5, color: "#777", marginTop: 10 }}>{SCHEMES.find((s) => s.k === scheme)?.d}</div>
+                <div style={{ fontSize: 13, color: "#777", marginTop: 10 }}>{SCHEMES.find((s) => s.k === scheme)?.d}</div>
             </div>
         </div>
     )
@@ -599,7 +599,7 @@ export default function ColorHarmony(props) {
                     <Ring v={score} size={phone ? 40 : 52} />
                     <div>
                         <div style={{ fontSize: phone ? 12 : 13, fontWeight: 600 }}>{grade(score)}</div>
-                        <div style={{ fontSize: 11, color: "#777" }}>조합 점수 / 100</div>
+                        <div style={{ fontSize: 12, color: "#777" }}>조합 점수 / 100</div>
                     </div>
                 </div>
             </div>
@@ -611,9 +611,9 @@ export default function ColorHarmony(props) {
                         <button key={r.k} onClick={() => setActive(on ? null : r.k)}
                             style={{ textAlign: "left", padding: 10, borderRadius: 4, cursor: "pointer", fontFamily: FONT, background: on ? "#F4F3F1" : "#fff", border: on ? `1px solid ${accent}` : "1px solid rgba(0,0,0,0.1)", display: "flex", flexDirection: "column", gap: 8, transition: "all .2s" }}>
                             <span style={{ height: 34, borderRadius: 2, background: it.wood ? `repeating-linear-gradient(100deg, ${it.hex} 0 4px, ${shade(it.hex, -0.1)} 4px 7px)` : it.hex, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.1)" }} />
-                            <span style={{ fontSize: 11, color: "#8A8A8A" }}>{r.t}{r.k === baseRole ? " · 기준" : ""}</span>
+                            <span style={{ fontSize: 12, color: "#8A8A8A" }}>{r.t}{r.k === baseRole ? " · 기준" : ""}</span>
                             <span style={{ fontSize: 13, fontWeight: 600, color: "#111", lineHeight: 1.3, minHeight: 34 }}>{it.name}</span>
-                            <span style={{ fontSize: 11, color: "#999", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.kind === "wall" ? "추천 벽 컬러" : it.kind === "custom" ? it.sub : it.sub}</span>
+                            <span style={{ fontSize: 12, color: "#999", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.kind === "wall" ? "추천 벽 컬러" : it.kind === "custom" ? it.sub : it.sub}</span>
                         </button>
                     )
                 })}
@@ -634,7 +634,7 @@ export default function ColorHarmony(props) {
                                     <span style={{ display: "block", fontSize: 12, fontWeight: 600, marginTop: 6, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.name}</span>
                                     <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4 }}>
                                         <span style={{ flex: 1, height: 3, background: "rgba(0,0,0,0.08)", borderRadius: 2 }}><span style={{ display: "block", height: 3, width: `${disp(s)}%`, background: "#111", borderRadius: 2 }} /></span>
-                                        <span style={{ fontSize: 11, color: "#555" }}>{disp(s)}</span>
+                                        <span style={{ fontSize: 12, color: "#555" }}>{disp(s)}</span>
                                     </span>
                                 </button>
                             )
@@ -651,7 +651,7 @@ export default function ColorHarmony(props) {
             <div>
                 <div style={{ ...lab11, marginBottom: 14 }}>왜 어울릴까요</div>
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-                    {md.tags.map((t) => <span key={t} style={{ fontSize: 12.5, padding: "6px 12px", borderRadius: 999, background: "#F2F1EF", color: "#333" }}>{t}</span>)}
+                    {md.tags.map((t) => <span key={t} style={{ fontSize: 13, padding: "6px 12px", borderRadius: 999, background: "#F2F1EF", color: "#333" }}>{t}</span>)}
                 </div>
                 <p style={{ fontSize: phone ? 16 : 18, lineHeight: 1.6, margin: "0 0 24px", color: "#111", letterSpacing: "-0.01em" }}>{md.line}</p>
                 <div style={{ display: "flex", flexDirection: "column" }}>
@@ -669,8 +669,8 @@ export default function ColorHarmony(props) {
                                 <div style={{ height: 3, background: "rgba(0,0,0,0.07)", borderRadius: 2, margin: "8px 0 10px" }}>
                                     <div style={{ height: 3, width: `${disp(p.score)}%`, background: "#111", borderRadius: 2, transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
                                 </div>
-                                <div style={{ fontSize: 13.5, lineHeight: 1.65, color: "#444" }}>{feel(p.rel, combo[a], combo[b])}</div>
-                                <div style={{ fontSize: 11.5, color: "#999", marginTop: 6 }}>
+                                <div style={{ fontSize: 14, lineHeight: 1.65, color: "#444" }}>{feel(p.rel, combo[a], combo[b])}</div>
+                                <div style={{ fontSize: 13, color: "#999", marginTop: 6 }}>
                                     색채 이론 {disp(p.th)}점
                                     {p.stat.n >= 3
                                         ? ` · STOSA 공식 사진 ${p.stat.n}장에서 함께 등장${p.stat.lift > 1.15 ? ` · 우연보다 ${p.stat.lift.toFixed(1)}배 자주` : ""}`
@@ -683,7 +683,7 @@ export default function ColorHarmony(props) {
             </div>
             <div>
                 <div style={{ ...lab11, marginBottom: 14 }}>실제 STOSA 주방에서</div>
-                <p style={{ fontSize: 13.5, lineHeight: 1.65, color: "#555", margin: "0 0 16px" }}>
+                <p style={{ fontSize: 14, lineHeight: 1.65, color: "#555", margin: "0 0 16px" }}>
                     STOSA 공식 주방 사진 {N}장의 색 구성을 분석했습니다. 이 조합과 가까운 색이 함께 쓰인 사진은 {support}장입니다. 그중 가장 닮은 장면을 골랐어요.
                 </p>
                 <div style={{ display: "grid", gridTemplateColumns: phone ? "1fr 1fr" : "1fr 1fr", gap: 8 }}>
@@ -696,10 +696,10 @@ export default function ColorHarmony(props) {
                         </a>
                     ))}
                 </div>
-                <button onClick={apply} style={{ marginTop: 20, width: "100%", height: 50, borderRadius: 999, border: "none", background: accent, color: "#fff", fontSize: 14.5, cursor: "pointer", fontFamily: FONT }}>
+                <button onClick={apply} style={{ marginTop: 20, width: "100%", height: 50, borderRadius: 999, border: "none", background: accent, color: "#fff", fontSize: 15, cursor: "pointer", fontFamily: FONT }}>
                     {applied ? "디자인 스튜디오에 적용했어요 ↑" : "이 조합을 디자인 스튜디오에 적용하기 ↑"}
                 </button>
-                <div style={{ fontSize: 11.5, color: "#999", marginTop: 8, lineHeight: 1.6 }}>스튜디오에서는 가장 가까운 도어 마감과 상판으로 바뀝니다. 실제 색은 조명과 소재에 따라 달라 보일 수 있으니 쇼룸에서 샘플로 확인하세요.</div>
+                <div style={{ fontSize: 13, color: "#999", marginTop: 8, lineHeight: 1.6 }}>스튜디오에서는 가장 가까운 도어 마감과 상판으로 바뀝니다. 실제 색은 조명과 소재에 따라 달라 보일 수 있으니 쇼룸에서 샘플로 확인하세요.</div>
             </div>
         </div>
     )
@@ -711,7 +711,7 @@ export default function ColorHarmony(props) {
                     <div style={{ ...lab11, marginBottom: 14 }}>{eyebrow}</div>
                     <h2 style={{ fontSize: phone ? 26 : narrow ? 34 : 42, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1.15, margin: 0 }}>{title}</h2>
                 </div>
-                <p style={{ fontSize: 14.5, lineHeight: 1.7, color: "#555", margin: 0, maxWidth: 440 }}>
+                <p style={{ fontSize: 15, lineHeight: 1.7, color: "#555", margin: 0, maxWidth: 440 }}>
                     한 가지 색을 고르면 STOSA 공식 주방 사진 {N}장과 공식 마감 {OFFICIAL.length}종을 분석한 데이터, 그리고 색채 이론으로 나머지 자리의 색을 추천하고 이유를 설명합니다.
                 </p>
             </div>
