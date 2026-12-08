@@ -949,6 +949,12 @@ function PhotoKitchen({ c, active, onPick, urls, onFail }: { c: Combo; active: R
     )
 }
 
+// put the query before the #anchor so the page still lands on the section
+const withCombo = (link: string, q: string) => {
+    const [path, hash] = link.split("#")
+    return `${path || "/"}${path.includes("?") ? "&" : "?"}combo=${q}${hash ? "#" + hash : ""}`
+}
+
 /* ---------- UI ---------- */
 function Ring({ v, size = 86 }: { v: number; size?: number }) {
     const r = size / 2 - 5, C = 2 * Math.PI * r
@@ -1158,7 +1164,7 @@ export default function ColorHarmony(props) {
             )}
             {!active && <div style={{ fontSize: 13, color: "#999" }}>사진 속 가구나 아래 카드를 누르면 그 자리에 쓸 수 있는 다른 색을 비교할 수 있어요.</div>}
             <div style={{ display: "flex", flexDirection: phone ? "column" : "row", alignItems: phone ? "stretch" : "center", gap: phone ? 10 : 20, marginTop: 4 }}>
-                <a href={`${ctaLink}${ctaLink.includes("?") ? "&" : "?"}combo=${consultQuery}`} style={{ flex: "0 0 auto", height: 50, padding: "0 28px", borderRadius: 999, background: accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, textDecoration: "none" }}>{ctaLabel}</a>
+                <a href={withCombo(ctaLink, consultQuery)} style={{ flex: "0 0 auto", height: 50, padding: "0 28px", borderRadius: 999, background: accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, textDecoration: "none" }}>{ctaLabel}</a>
                 <span style={{ fontSize: 13, color: "#999", lineHeight: 1.6 }}>실제 색은 조명과 소재에 따라 달라 보일 수 있어요. 쇼룸에서 실물 샘플로 확인해 보세요.</span>
             </div>
         </div>

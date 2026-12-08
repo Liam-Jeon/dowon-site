@@ -83,7 +83,6 @@ export default function HeroCinema(props) {
     const sy = useSpring(my, { stiffness: 60, damping: 20 })
     const imgX = useTransform(sx, (v) => v * -18)
     const imgY = useTransform(sy, (v) => v * -12)
-    const txtX = useTransform(sx, (v) => v * 8)
     const onMove = (e: React.PointerEvent) => {
         if (narrow || e.pointerType !== "mouse") return
         const r = root.current!.getBoundingClientRect()
@@ -120,9 +119,9 @@ export default function HeroCinema(props) {
         return { left: ox + x * dw, top: oy + y * dh }
     }
 
-    const pad = narrow ? 20 : size.w >= 1200 ? Math.max(64, Math.round((size.w - 1280) / 2)) : 40
-    const titleSize = narrow ? 28 : size.w < 1200 ? 40 : Math.round(Math.min(64, Math.max(46, size.w * 0.034)))
-    const leadSize = narrow ? 15 : size.w < 1200 ? 16 : Math.round(Math.min(19, Math.max(17, size.w * 0.0118)))
+    const pad = narrow ? 20 : size.w >= 1200 ? Math.round(Math.min(120, Math.max(64, size.w * 0.05))) : 40
+    const titleSize = narrow ? 30 : size.w < 1200 ? 44 : Math.round(Math.min(76, Math.max(52, size.w * 0.04)))
+    const leadSize = narrow ? 15 : size.w < 1200 ? 17 : Math.round(Math.min(21, Math.max(18, size.w * 0.0125)))
     const imgSrc = src(slide.image)
 
     return (
@@ -179,7 +178,8 @@ export default function HeroCinema(props) {
             </motion.div>
 
             {/* legibility gradients */}
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.72) 100%)", pointerEvents: "none" }} />
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(0,0,0,0.30) 0%, rgba(0,0,0,0) 20%, rgba(0,0,0,0) 42%, rgba(0,0,0,0.62) 100%)", pointerEvents: "none" }} />
+            <div style={{ position: "absolute", inset: 0, background: narrow ? "linear-gradient(0deg, rgba(0,0,0,0.35), rgba(0,0,0,0) 60%)" : "linear-gradient(90deg, rgba(0,0,0,0.55) 0%, rgba(0,0,0,0.28) 34%, rgba(0,0,0,0) 62%)", pointerEvents: "none" }} />
             <motion.div style={{ position: "absolute", inset: 0, background: "#000", opacity: dim, pointerEvents: "none" }} />
 
             {/* hotspots */}
@@ -248,7 +248,7 @@ export default function HeroCinema(props) {
             </AnimatePresence>
 
             {/* copy */}
-            <motion.div style={{ position: "absolute", left: pad, right: pad, bottom: narrow ? 120 : 132, x: txtX, y: lift, zIndex: 3, pointerEvents: "none", maxWidth: narrow ? "none" : Math.round(titleSize * 13) }}>
+            <motion.div style={{ position: "absolute", left: pad, right: pad, bottom: narrow ? 112 : 150, y: lift, zIndex: 3, pointerEvents: "none", maxWidth: narrow ? "none" : Math.round(titleSize * 12), textShadow: "0 1px 2px rgba(0,0,0,0.25), 0 4px 28px rgba(0,0,0,0.35)" }}>
                 {eyebrow ? <div style={{ fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase", opacity: 0.8, marginBottom: 14 }}>{eyebrow}</div> : null}
                 <AnimatePresence mode="wait">
                     <motion.div key={"t" + index} initial="hide" animate="show" exit="out" transition={{ staggerChildren: 0.08 }}>
@@ -256,7 +256,7 @@ export default function HeroCinema(props) {
                             <motion.div
                                 variants={{ hide: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0 }, out: { opacity: 0, y: -6 } }}
                                 transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-                                style={{ fontSize: narrow ? 13 : 15, fontWeight: 500, letterSpacing: "0.08em", marginBottom: 10, color: accent }}
+                                style={{ fontSize: narrow ? 13 : 16, fontWeight: 600, letterSpacing: "0.12em", textTransform: "uppercase", marginBottom: narrow ? 10 : 16, color: accent }}
                             >
                                 {slide.model}
                             </motion.div>
@@ -265,15 +265,15 @@ export default function HeroCinema(props) {
                             <motion.h1
                                 variants={{ hide: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0 }, out: { opacity: 0, y: -6 } }}
                                 transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.08 }}
-                                style={{ margin: 0, fontSize: titleSize, lineHeight: 1.2, fontWeight: narrow ? 600 : 500, letterSpacing: "-0.03em", wordBreak: "keep-all", textWrap: "balance" } as any}
+                                style={{ margin: 0, fontSize: titleSize, lineHeight: 1.16, fontWeight: 600, letterSpacing: "-0.03em", wordBreak: "keep-all", textWrap: "balance" } as any}
                             >
                                 {slide.title}
                             </motion.h1>
                         </div>
                         <motion.p
-                            variants={{ hide: { opacity: 0, y: 12 }, show: { opacity: 0.88, y: 0 }, out: { opacity: 0, y: -4 } }}
+                            variants={{ hide: { opacity: 0, y: 12 }, show: { opacity: 0.96, y: 0 }, out: { opacity: 0, y: -4 } }}
                             transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-                            style={{ margin: "16px 0 0", fontSize: leadSize, lineHeight: 1.7, maxWidth: Math.round(leadSize * 34), wordBreak: "keep-all", textWrap: "pretty" } as any}
+                            style={{ margin: narrow ? "14px 0 0" : "20px 0 0", fontSize: leadSize, lineHeight: 1.65, fontWeight: 400, maxWidth: Math.round(leadSize * 34), wordBreak: "keep-all", textWrap: "pretty" } as any}
                         >
                             {slide.text}
                         </motion.p>
@@ -300,46 +300,48 @@ export default function HeroCinema(props) {
                 </div>
             )}
 
-            {/* slide index with progress */}
-            <div style={{ position: "absolute", left: pad, right: pad, bottom: narrow ? 28 : 40, display: "flex", gap: narrow ? 8 : 16, zIndex: 5 }}>
-                {slides.map((s: Slide, i: number) => (
-                    <button
-                        key={i}
-                        onClick={() => go(i)}
-                        style={{ flex: 1, background: "none", border: "none", padding: "10px 0 0", cursor: "pointer", textAlign: "left", color: "#fff", opacity: i === index ? 1 : 0.55, transition: "opacity .3s" }}
-                    >
-                        <div style={{ height: 2, background: "rgba(255,255,255,0.3)", position: "relative", overflow: "hidden" }}>
-                            {i === index ? (
-                                <motion.div
-                                    key={"p" + progressKey}
-                                    initial={{ scaleX: 0 }}
-                                    animate={{ scaleX: openSpot !== null ? 0 : 1 }}
-                                    transition={{ duration: interval, ease: "linear" }}
-                                    style={{ position: "absolute", inset: 0, background: "#fff", transformOrigin: "0 50%" }}
-                                />
-                            ) : i < index ? (
-                                <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.75)" }} />
-                            ) : null}
-                        </div>
-                        {!narrow && (
-                            <div style={{ marginTop: 10, fontSize: 12, letterSpacing: "0.06em" }}>
-                                <span style={{ opacity: 0.6, marginRight: 8 }}>{String(i + 1).padStart(2, "0")}</span>
-                                {s.model}
+            {/* slide index: big counter + progress bar + model names */}
+            <div style={{ position: "absolute", left: pad, right: pad, bottom: narrow ? 24 : 44, zIndex: 5, display: "flex", alignItems: "flex-end", gap: narrow ? 14 : 28, textShadow: "0 1px 12px rgba(0,0,0,0.35)" }}>
+                <div style={{ flex: "0 0 auto", fontVariantNumeric: "tabular-nums", lineHeight: 1, display: "flex", alignItems: "baseline", gap: 6 }}>
+                    <span style={{ fontSize: narrow ? 22 : 30, fontWeight: 600 }}>{String(index + 1).padStart(2, "0")}</span>
+                    <span style={{ fontSize: narrow ? 13 : 15, opacity: 0.7 }}>/ {String(count).padStart(2, "0")}</span>
+                </div>
+                <div style={{ flex: 1, display: "flex", gap: narrow ? 6 : 12 }}>
+                    {slides.map((s: Slide, i: number) => (
+                        <button
+                            key={i}
+                            onClick={() => go(i)}
+                            aria-label={`${i + 1}번째 슬라이드 · ${s.model}`}
+                            style={{ flex: 1, background: "none", border: "none", padding: "12px 0 0", cursor: "pointer", textAlign: "left", color: "#fff", opacity: i === index ? 1 : 0.62, transition: "opacity .3s" }}
+                        >
+                            {!narrow && <div style={{ fontSize: 14, fontWeight: i === index ? 600 : 400, marginBottom: 10, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{s.model}</div>}
+                            <div style={{ height: 3, borderRadius: 2, background: "rgba(255,255,255,0.32)", position: "relative", overflow: "hidden" }}>
+                                {i === index ? (
+                                    <motion.div
+                                        key={"p" + progressKey}
+                                        initial={{ scaleX: 0 }}
+                                        animate={{ scaleX: openSpot !== null || paused ? 0 : 1 }}
+                                        transition={{ duration: interval, ease: "linear" }}
+                                        style={{ position: "absolute", inset: 0, background: "#fff", transformOrigin: "0 50%" }}
+                                    />
+                                ) : i < index ? (
+                                    <div style={{ position: "absolute", inset: 0, background: "rgba(255,255,255,0.8)" }} />
+                                ) : null}
                             </div>
-                        )}
-                    </button>
-                ))}
+                        </button>
+                    ))}
+                </div>
             </div>
 
             {/* arrows */}
             {!narrow && (
-                <div style={{ position: "absolute", right: pad, bottom: 132, display: "flex", gap: 8, zIndex: 5 }}>
+                <div style={{ position: "absolute", right: pad, bottom: 150, display: "flex", gap: 10, zIndex: 5 }}>
                     {[-1, 1].map((d) => (
                         <button
                             key={d}
                             aria-label={d < 0 ? "이전" : "다음"}
                             onClick={() => go(index + d)}
-                            style={{ width: 48, height: 48, borderRadius: 24, border: "1px solid rgba(255,255,255,0.6)", background: "rgba(0,0,0,0.15)", color: "#fff", fontSize: 18, cursor: "pointer", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}
+                            style={{ width: 52, height: 52, borderRadius: 26, border: "1px solid rgba(255,255,255,0.75)", background: "rgba(0,0,0,0.22)", color: "#fff", fontSize: 18, cursor: "pointer", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}
                         >
                             {d < 0 ? "←" : "→"}
                         </button>

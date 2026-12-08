@@ -67,13 +67,13 @@ function useFont() {
 
 const Icon = {
     search: (c: string) => (
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.5"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" strokeLinecap="round" /></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.5"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" strokeLinecap="round" /></svg>
     ),
     pin: (c: string) => (
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.5"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 1 1 13 0c0 4.9-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.5"><path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 1 1 13 0c0 4.9-6.5 11-6.5 11z" /><circle cx="12" cy="10" r="2.3" /></svg>
     ),
     user: (c: string) => (
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.5"><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20.5c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6" strokeLinecap="round" /></svg>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.5"><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20.5c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6" strokeLinecap="round" /></svg>
     ),
     close: (c: string) => (
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.3"><path d="M5 5l14 14M19 5L5 19" /></svg>
@@ -122,7 +122,7 @@ export default function HeaderTools(props) {
 
     const toggle = (p: Panel) => setPanel((c) => (c === p ? null : p))
     const btn = (p: Panel, label: string, icon: React.ReactNode) => (
-        <button aria-label={label} title={label} onClick={() => toggle(p)} className="ht-icon" style={{ width: 36, height: 36, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", padding: 0, cursor: "pointer", borderRadius: 999 }}>
+        <button aria-label={label} title={label} onClick={() => toggle(p)} className="ht-icon" style={{ width: 42, height: 42, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", padding: 0, cursor: "pointer", borderRadius: 999 }}>
             {icon}
         </button>
     )
@@ -220,7 +220,7 @@ export default function HeaderTools(props) {
 
     return (
         <div className="ht-root" style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 6, fontFamily: FONT }}>
-            <a href="/#consult" className="ht-consult" style={{ fontSize: 13, color, textDecoration: "none", marginRight: 10, whiteSpace: "nowrap" }}>상담 예약</a>
+            <a href="/#consult" className="ht-consult" style={{ fontSize: 15, fontWeight: 500, color, textDecoration: "none", marginRight: 12, whiteSpace: "nowrap" }}>상담 예약</a>
             {btn("search", "검색", Icon.search(color))}
             {btn("pin", "쇼룸 위치", Icon.pin(color))}
             {btn("user", "나의 디자인", Icon.user(color))}

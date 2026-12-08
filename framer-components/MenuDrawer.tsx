@@ -51,9 +51,9 @@ function useFont() {
 
 function Burger({ color }) {
     return (
-        <span style={{ display: "flex", flexDirection: "column", gap: 6, width: 22 }}>
-            <span style={{ height: 1, background: color, width: 22 }} />
-            <span style={{ height: 1, background: color, width: 22 }} />
+        <span style={{ display: "flex", flexDirection: "column", gap: 7, width: 26 }}>
+            <span style={{ height: 1.5, background: color, width: 26 }} />
+            <span style={{ height: 1.5, background: color, width: 26 }} />
         </span>
     )
 }
@@ -138,19 +138,19 @@ export default function MenuDrawer(props) {
     const close = () => setOpen(false)
 
     const trigger = (
-        <div style={{ display: "flex", alignItems: "center", gap: 32, height: "100%", width: "100%", fontFamily: FONT }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 34, height: "100%", width: "100%", fontFamily: FONT }}>
             <button
                 aria-label="메뉴 열기"
                 onClick={() => setOpen(true)}
                 style={{ display: "flex", alignItems: "center", gap: 12, background: "none", border: "none", padding: 0, cursor: "pointer", color, height: 40, fontFamily: FONT }}
             >
                 <Burger color={color} />
-                <span className="md-label" style={{ fontSize: 13, letterSpacing: "0.02em" }}>Menu</span>
+                <span className="md-label" style={{ fontSize: 15, fontWeight: 500, letterSpacing: "0.02em" }}>Menu</span>
             </button>
-            <style>{`.md-inline{display:none}@media (min-width:1180px){.md-inline{display:inline}}@media (max-width:899px){.md-label{display:none}}`}</style>
+            <style>{`.md-inline{display:none;opacity:.86;transition:opacity .2s}.md-inline:hover{opacity:1}@media (min-width:1180px){.md-inline{display:inline}}@media (max-width:899px){.md-label{display:none}}`}</style>
             {showInline &&
                 INLINE.map((l) => (
-                    <a key={l.h} href={l.h} className="md-inline" style={{ fontSize: 13, color, textDecoration: "none", letterSpacing: "-0.01em" }}>
+                    <a key={l.h} href={l.h} className="md-inline" style={{ fontSize: 15, fontWeight: 500, color, textDecoration: "none", letterSpacing: "-0.01em" }}>
                         {l.t}
                     </a>
                 ))}
