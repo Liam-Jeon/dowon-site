@@ -1,0 +1,81 @@
+<script id="stosa-anchor">
+(function(){
+  if(window.__stosaAnchor)return;window.__stosaAnchor=1;
+  try{history.scrollRestoration="manual"}catch(e){}
+  var GAP=40;
+  function headerH(){
+    var h=document.getElementById("site-header");
+    if(!h)return 0;
+    var r=h.getBoundingClientRect(),p=getComputedStyle(h).position;
+    if(p==="fixed"||p==="sticky"||r.top<=1)return Math.max(0,r.bottom);
+    return 0;
+  }
+  function find(hash){
+    if(!hash||hash.length<2)return null;
+    var id=decodeURIComponent(hash.slice(1));
+    return document.getElementById(id)||document.querySelector('[name="'+id.replace(/"/g,'')+'"]');
+  }
+  function target(el){
+    var r=el.getBoundingClientRect(),pt=parseFloat(getComputedStyle(el).paddingTop)||0;
+    return Math.max(0,Math.round(r.top+window.scrollY+Math.max(0,pt-GAP)-headerH()));
+  }
+  function go(hash,smooth){
+    var el=find(hash);if(!el)return false;
+    window.scrollTo({top:target(el),behavior:smooth?"smooth":"auto"});return true;
+  }
+  var timers=[];
+  function settle(hash,smooth){
+    timers.forEach(clearTimeout);timers=[];
+    var first=true;
+    [0,120,400,900,1600].forEach(function(t){
+      timers.push(setTimeout(function(){
+        if(location.hash!==hash)return;
+        var el=find(hash);if(!el)return;
+        var y=target(el);
+        if(first){first=false;window.scrollTo({top:y,behavior:smooth?"smooth":"auto"})}
+        else if(Math.abs(window.scrollY-y)>4&&!userScrolled)window.scrollTo({top:y,behavior:"auto"});
+      },smooth&&t>0?t+500:t));
+    });
+  }
+  var userScrolled=false;
+  ["wheel","touchmove","keydown"].forEach(function(ev){window.addEventListener(ev,function(){userScrolled=true},{passive:true})});
+  document.addEventListener("click",function(e){
+    if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+    var a=e.target.closest&&e.target.closest("a[href]");if(!a||a.target==="_blank")return;
+    var u;try{u=new URL(a.getAttribute("href"),location.href)}catch(_){return}
+    if(u.origin!==location.origin||u.pathname!==location.pathname||!u.hash)return;
+    if(!find(u.hash))return;
+    e.preventDefault();e.stopPropagation();
+    userScrolled=false;
+    var url=u.pathname+u.search+u.hash;
+    if(url!==location.pathname+location.search+location.hash)history.pushState(history.state,"",url);
+    settle(u.hash,true);
+  },true);
+  var lastPath=location.pathname,lastHash=location.hash;
+  function onNav(){
+    var p=location.pathname,h=location.hash;
+    if(p===lastPath&&h===lastHash)return;
+    var pathChanged=p!==lastPath;lastPath=p;lastHash=h;userScrolled=false;
+    if(h)settle(h,!pathChanged);
+    else if(pathChanged)window.scrollTo(0,0);
+    prefill();
+  }
+  window.addEventListener("hashchange",onNav);
+  window.addEventListener("popstate",function(){setTimeout(onNav,0)});
+  setInterval(onNav,250);
+  function prefill(){
+    var q=new URLSearchParams(location.search).get("combo");if(!q)return;
+    var n=0,iv=setInterval(function(){
+      var ta=document.querySelector("form textarea");
+      if(ta){
+        clearInterval(iv);if(ta.value)return;
+        var txt="[디자인 스튜디오 조합] "+q+"\n이 색 조합으로 상담을 받고 싶습니다.";
+        var set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value").set;
+        set.call(ta,txt);ta.dispatchEvent(new Event("input",{bubbles:true}));
+      }else if(++n>40)clearInterval(iv);
+    },250);
+  }
+  function init(){if(location.hash)settle(location.hash,false);prefill()}
+  if(document.readyState==="complete")init();else window.addEventListener("load",init);
+})();
+</script>
