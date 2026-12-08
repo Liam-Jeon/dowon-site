@@ -31,6 +31,8 @@ export default function Lookbook(props) {
     const scx = useSpring(cx, { stiffness: 500, damping: 40 })
     const scy = useSpring(cy, { stiffness: 500, damping: 40 })
     const narrow = w < 700
+    // align the first card with the site content grid (1280 max, 64/40 side padding)
+    const side = narrow ? 20 : w >= 1200 ? Math.max(64, Math.round((w - 1280) / 2)) : 40
     const h = narrow ? Math.round(height * 0.66) : height
 
     useEffect(() => {
@@ -104,9 +106,9 @@ export default function Lookbook(props) {
                     gap: narrow ? 12 : 20,
                     overflowX: "auto",
                     scrollSnapType: hover ? "none" : "x mandatory",
-                    scrollPaddingLeft: narrow ? 20 : 48,
+                    scrollPaddingLeft: side,
                     scrollbarWidth: "none",
-                    padding: narrow ? "0 20px" : "0 48px",
+                    padding: `0 ${side}px`,
                     cursor: hover ? "none" : "auto",
                     WebkitOverflowScrolling: "touch",
                 }}
@@ -158,7 +160,7 @@ export default function Lookbook(props) {
             </AnimatePresence>
 
             {/* controls */}
-            <div style={{ display: "flex", alignItems: "center", gap: 20, padding: narrow ? "24px 20px 0" : "32px 48px 0" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 20, padding: narrow ? "24px 20px 0" : `32px ${side}px 0` }}>
                 <div style={{ flex: 1, height: 2, background: "rgba(17,17,17,0.12)", position: "relative" }}>
                     <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: Math.max(8, progress * 100) + "%", background: color, transition: "width .15s linear" }} />
                 </div>
