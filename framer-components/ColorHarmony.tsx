@@ -191,32 +191,55 @@ function pair(a: Item, b: Item): Pair {
 /* ---------- recommendation ---------- */
 type Scheme = "balance" | "tone" | "contrast"
 const SCHEMES: { k: Scheme; t: string; d: string }[] = [
-    { k: "balance", t: "조화형", d: "데이터와 색채 이론 점수가 가장 높은 균형 잡힌 조합" },
-    { k: "tone", t: "톤온톤", d: "같은 계열의 명도 차이로 차분하게 쌓는 조합" },
-    { k: "contrast", t: "대비형", d: "명도 대비로 또렷한 포인트를 주는 조합" },
+    { k: "balance", t: "조화형", d: "실제 STOSA 주방에서 가장 많이 쓰이는, 실패 없는 조합" },
+    { k: "tone", t: "톤온톤", d: "같은 계열 색을 밝기만 달리해 차분하게 쌓은 조합" },
+    { k: "contrast", t: "대비형", d: "밝은 면과 어두운 면을 확실히 나눠 또렷한 조합" },
 ]
 type Combo = Record<Role, Item>
 const pop = (c: Item) => Math.min(1, memb(c.hex, c.lab).P / 60)
+const isNeutral = (c: Item) => chroma(c.lab) < 9 && !c.wood
+function sameFamily(a: Item, b: Item): boolean {
+    if (a.wood || b.wood) return a.wood === b.wood || (Math.abs(a.lab[2] - b.lab[2]) < 10 && chroma(a.wood ? b.lab : a.lab) > 6 && hueDiff(hue(a.lab), hue(b.lab)) < 30)
+    const ca = chroma(a.lab), cb = chroma(b.lab)
+    if (ca < 7 && cb < 7) return Math.abs(a.lab[2] - b.lab[2]) < 7
+    if (ca < 5 || cb < 5) return false
+    return hueDiff(hue(a.lab), hue(b.lab)) < 32
+}
 function bias(sc: Scheme, role: Role, c: Item, base: Item): number {
-    if (c === base) return sc === "contrast" ? -10 : sc === "tone" ? 6 : 1
     const d = dE(c.lab, base.lab), dL = Math.abs(c.lab[0] - base.lab[0])
     const door = role === "base" || role === "upper" || role === "tall"
     const C = chroma(c.lab)
     // large surfaces stay calm unless the scheme asks for contrast; evidence from STOSA photos is a prior
-    const prior = 8 * pop(c) - 4 - (C > 16 ? (C - 16) * (sc === "contrast" ? 0.3 : 0.6) : 0)
+    const prior = 8 * pop(c) - 4 - (C > 16 ? (C - 16) * (sc === "contrast" ? 0.5 : 0.6) : 0)
     return prior + schemeBias(sc, role, c, base, d, dL, door)
 }
+// each style is a set of design rules, so the three styles give genuinely different kitchens
 function schemeBias(sc: Scheme, role: Role, c: Item, base: Item, d: number, dL: number, door: boolean): number {
+    const fam = sameFamily(c, base)
+    const lighter = c.lab[0] - base.lab[0]
     if (sc === "tone") {
-        if (door) return d < 4 ? 6 : d < 24 && dL < 22 ? 10 : dL > 35 ? -12 : 0
-        return dL < 28 ? 4 : -4
+        // one colour family, stepped in lightness
+        if (door) {
+            if (!fam) return -40
+            if (role === "upper") return d < 4 ? -22 : dL > 34 ? -24 : lighter > 4 ? 14 : 4
+            return d < 4 ? 8 : dL > 28 ? -18 : 2
+        }
+        if (role === "top") return (fam || (isNeutral(c) && Math.abs(c.lab[2] - base.lab[2]) < 12) ? 6 : -26) + (dL < 6 ? -14 : dL > 40 ? -16 : 6)
+        return (fam || isNeutral(c) ? 4 : -18) + (lighter > 0 ? 4 : lighter < -20 ? -18 : -6)
     }
     if (sc === "contrast") {
-        if (role === "upper" || role === "tall") return d < 4 ? -10 : dL > 35 ? 12 : chroma(c.lab) > 18 && chroma(base.lab) < 10 ? 7 : -2
+        // clear light/dark split between the runs and against the worktop
+        if (role === "upper" || role === "tall") return d < 4 ? -40 : dL >= 38 ? 16 : dL >= 28 ? 2 : -34
+        if (role === "base") return dL >= 30 ? 10 : -20
+        if (role === "top") return dL >= 32 ? 14 : dL >= 22 ? -4 : -30
         return 0
     }
-    return d < 4 && door ? 1 : 0
+    // balance: proven, calm combinations; doors kept quiet, upper often matches or lightens
+    if (door) return d < 4 ? 6 : C_quiet(c) + (lighter > 0 && lighter < 40 ? 3 : 0)
+    if (role === "top") return dL >= 14 && dL <= 55 ? 4 : -6
+    return c.lab[0] > 68 && chroma(c.lab) < 12 ? 6 : -6
 }
+const C_quiet = (c: Item) => (chroma(c.lab) > 14 ? -6 : 0)
 function total(combo: Combo) {
     let s = 0, w = 0
     for (const [a, b, k] of ADJ) { s += pair(combo[a], combo[b]).score * k; w += k }
@@ -262,56 +285,62 @@ function alternatives(combo: Combo, role: Role, base: Item): { it: Item; s: numb
 const hasBatchim = (w: string) => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 }
 const iga = (w: string) => w + (hasBatchim(w) ? "이" : "가")
 const wagwa = (w: string) => w + (hasBatchim(w) ? "과" : "와")
-function feel(rel: Rel, a: Item, b: Item): string {
-    const fa = family(a.lab, a.wood), fb = family(b.lab, b.wood)
-    const lighter = a.lab[0] > b.lab[0] ? fa : fb, darker = a.lab[0] > b.lab[0] ? fb : fa
-    const loud = chroma(a.lab) > chroma(b.lab) ? fa : fb, calm = chroma(a.lab) > chroma(b.lab) ? fb : fa
-    switch (rel) {
-        case "same": return "같은 색으로 이어져 경계가 사라지고, 하나의 덩어리처럼 조용하고 미니멀하게 보입니다."
-        case "muddy": return "명도와 색이 애매하게 비슷해서 의도하지 않은 차이처럼 보일 수 있어요. 완전히 맞추거나 차이를 더 벌리는 쪽이 깔끔합니다."
-        case "clash": return "두 색 모두 채도가 높고 방향이 달라 시선이 분산될 수 있어요. 한쪽을 톤다운하면 훨씬 세련돼집니다."
-        case "complement": return "보색에 가까운 관계라 서로를 더 선명하게 밀어 주어, 생동감 있고 개성 있는 인상을 만듭니다."
-        case "accent": return `차분한 ${iga(calm)} 바탕을 잡아 주어 ${iga(loud)} 과하지 않은 포인트로 또렷하게 살아납니다.`
-        case "wood": {
-            const other = a.wood ? b : a
-            return other.lab[2] > 4
-                ? "나무의 온기와 따뜻한 바탕색이 겹쳐 아늑하고 내추럴한 분위기를 만듭니다."
-                : "차가운 무채색을 나무결이 부드럽게 데워 주어, 모던하면서도 따뜻한 균형이 생깁니다."
-        }
-        case "analog": return "같은 색 계열이 명도만 달리해 겹치므로, 깊이 있는 그러데이션처럼 자연스럽게 이어집니다."
-        case "contrast": return `밝은 ${wagwa(lighter)} 어두운 ${darker}의 명도 대비가 공간에 또렷한 리듬과 무게중심을 만듭니다.`
-        case "undertone": return "같은 무채색이라도 따뜻한 쪽과 차가운 쪽이 섞여 있어, 조명에 따라 미묘한 온도 차이가 느껴집니다."
-        default: return "명도 차이가 적당해 층은 분명히 나뉘면서도 편안하고 정돈된 인상을 줍니다."
+const eul = (w: string) => w + (hasBatchim(w) ? "을" : "를")
+const lightOf = (it: Item) => it.lab[0]
+// one concrete, practical sentence per pair, written the way a kitchen designer would say it
+function note(ra: Role, rb: Role, A: Item, B: Item, rel: Rel): string {
+    const ta = ROLE_T[ra], tb = ROLE_T[rb]
+    const dL = lightOf(A) - lightOf(B)
+    const roles = [ra, rb].sort().join("|")
+    if (rel === "same") {
+        if (roles.includes("top")) return `${tb === "상판" ? ta : tb}과 상판을 같은 톤으로 맞춰 경계 없이 한 덩어리처럼 보입니다. 미니멀하지만 밋밋하지 않도록 손잡이나 조명으로 포인트를 주세요.`
+        return `${wagwa(ta)} ${eul(tb)} 같은 색(${A.name})으로 맞췄습니다. 가구 라인이 하나로 이어져 공간이 정돈돼 보입니다.`
     }
+    if (rel === "muddy") return `${wagwa(ta)} ${tb} 색이 비슷하지만 같지는 않아서, 시공 후 의도치 않은 차이처럼 보일 수 있어요. 같은 색으로 맞추거나 차이를 더 두는 걸 권합니다.`
+    if (rel === "clash") return `${A.name}, ${B.name} 모두 색감이 강해 서로 부딪힙니다. 한쪽을 그레이나 우드로 바꾸면 훨씬 안정됩니다.`
+    if (roles === "base|top" || roles === "top|upper" || roles === "tall|top") {
+        const top = ra === "top" ? A : B, door = ra === "top" ? B : A
+        const diff = lightOf(top) - lightOf(door)
+        if (diff > 25) return `상판(${top.name})이 도어보다 밝아 작업대 라인이 또렷하게 드러나고 주방이 환해 보입니다. 밝은 상판은 커피·와인 얼룩만 바로 닦아 주면 됩니다.`
+        if (diff < -25) return `상판(${top.name})이 도어보다 어두워 아래쪽에 무게가 잡힙니다. 생활 얼룩은 덜 보이지만, 물 자국은 비교적 잘 보이는 편이에요.`
+        return `상판과 도어의 밝기가 비슷해 경계가 부드럽게 이어집니다. 차분하고 통일감 있는 연출이에요.`
+    }
+    if (roles === "base|upper") {
+        const up = ra === "upper" ? A : B, lo = ra === "upper" ? B : A
+        const d = lightOf(up) - lightOf(lo)
+        if (d > 12) return `상부장을 하부장보다 밝게 두어 눈높이의 부피감이 줄고, 주방이 넓고 가벼워 보입니다. 가장 실패가 적은 배치예요.`
+        if (d < -12) return `상부장이 하부장보다 어두워 시선이 위로 모입니다. 층고가 높거나 상부장이 짧은 주방에 잘 어울립니다.`
+        return `상·하부장의 밝기가 비슷해 벽 전체가 하나의 면처럼 보입니다.`
+    }
+    if (roles === "tall|upper" || roles === "base|tall") {
+        const other = ra === "tall" ? B : A
+        return Math.abs(dL) > 15
+            ? `키큰장을 ${ROLE_T[ra === "tall" ? rb : ra]}과 다른 색으로 두어 수납 벽이 하나의 큰 가구처럼 독립적으로 보입니다.`
+            : `키큰장과 ${ROLE_T[ra === "tall" ? rb : ra]}의 톤이 비슷해 가전과 수납이 벽 속에 묻히듯 깔끔하게 정리됩니다.`
+    }
+    if (roles.includes("wall")) {
+        const wall = ra === "wall" ? A : B, cab = ra === "wall" ? B : A
+        const d = lightOf(wall) - lightOf(cab)
+        if (d > 15) return `벽(${wall.name})이 상부장보다 밝아 수납장 윤곽이 또렷하게 살아납니다.`
+        if (d < -15) return `벽이 상부장보다 어두워 밝은 가구가 앞으로 도드라져 보입니다. 간접 조명을 더하면 효과가 커집니다.`
+        return `벽과 상부장 색이 비슷해 수납장이 벽에 묻혀 보입니다. 좁은 주방을 넓어 보이게 하는 방법이에요.`
+    }
+    if (rel === "wood") return `우드(${A.wood ? A.name : B.name})가 들어가 무채색 위주의 구성에 온기를 더합니다.`
+    if (rel === "accent") return `${chroma(A.lab) > chroma(B.lab) ? A.name : B.name}처럼 색감 있는 마감은 한 곳에만 쓰고 나머지를 차분하게 받쳐 주는 게 오래 봐도 질리지 않습니다.`
+    return Math.abs(dL) > 30 ? `${wagwa(ta)} ${tb}의 밝기 차이가 분명해 면이 또렷하게 나뉩니다.` : `${wagwa(ta)} ${tb}의 밝기 차이가 적당해 차분하게 어울립니다.`
 }
-function mood(combo: Combo) {
-    const parts: [Item, number][] = [[combo.base, 1], [combo.upper, 1], [combo.tall, 0.8], [combo.top, 0.9], [combo.wall, 0.6]]
-    const W = parts.reduce((s, p) => s + p[1], 0)
-    const L = parts.reduce((s, [it, w]) => s + it.lab[0] * w, 0) / W
-    const C = parts.reduce((s, [it, w]) => s + chroma(it.lab) * w, 0) / W
-    const warm = parts.reduce((s, [it, w]) => s + (it.lab[2] > 6 || it.wood ? 1 : it.lab[2] < 0 ? -1 : 0) * w, 0) / W
-    const Ls = parts.map((p) => p[0].lab[0])
-    const range = Math.max(...Ls) - Math.min(...Ls)
-    const wood = parts.some((p) => p[0].wood)
-    const accent = parts.some((p) => chroma(p[0].lab) > 20)
-    const tags: string[] = []
-    tags.push(L > 76 ? "밝고 정갈한" : L < 44 ? "깊고 묵직한" : "차분한 중간 톤")
-    if (warm > 0.35) tags.push("따뜻한")
-    else if (warm < -0.15) tags.push("쿨 모던")
-    if (wood) tags.push("내추럴")
-    if (range > 55) tags.push("선명한 대비")
-    else if (range < 22) tags.push("톤온톤 미니멀")
-    if (accent) tags.push("개성 있는 포인트")
-    if (L < 48 && (wood || warm > 0.2)) tags.push("라운지 같은 고급스러움")
-    if (C < 6 && range < 40) tags.push("갤러리처럼 절제된")
-    const line =
-        L > 76 ? (wood ? "빛이 많이 도는 밝은 바탕에 나무가 온기를 더해, 오래 머물고 싶은 스칸디나비안 무드입니다."
-            : "밝은 면이 넓어 공간이 넓어 보이고, 정돈된 갤러리 같은 인상을 줍니다.")
-            : L < 44 ? (accent ? "어두운 바탕 위에 색이 깊게 가라앉아, 호텔 라운지처럼 묵직하고 드라마틱합니다."
-                : "짙은 색이 공간을 감싸 안정감이 크고, 조명 아래에서 고급스러운 깊이가 살아납니다.")
-                : range > 50 ? "밝고 어두운 면이 분명하게 나뉘어 모던하고 그래픽적인 리듬이 느껴집니다."
-                    : "명도가 고르게 이어져 차분하고 편안한, 매일 쓰기 좋은 주방입니다."
-    return { tags: tags.slice(0, 4), line }
+// the overall idea of the kitchen, in one plain sentence
+function summary(combo: Combo): { title: string; text: string } {
+    const lo = lightOf(combo.base), up = lightOf(combo.upper), top = lightOf(combo.top)
+    const doorsSame = dE(combo.base.lab, combo.upper.lab) < 4 && dE(combo.base.lab, combo.tall.lab) < 4
+    const wood = [combo.base, combo.upper, combo.tall].some((x) => x.wood)
+    const colour = [combo.base, combo.upper, combo.tall].find((x) => chroma(x.lab) > 16 && !x.wood)
+    if (doorsSame) return { title: "도어 원 컬러", text: `모든 도어를 ${combo.base.name} 한 가지로 통일했습니다. 가구가 건축의 일부처럼 보이고, 변화는 상판(${combo.top.name})과 벽이 맡습니다.` }
+    if (up - lo > 15) return { title: "위는 밝게, 아래는 어둡게", text: `하부장(${combo.base.name})으로 무게중심을 아래에 두고 상부장(${combo.upper.name})을 밝게 띄웠습니다. 천장이 높아 보이고 오래 봐도 편안한, 가장 기본이 되는 배치입니다.` }
+    if (lo - up > 15) return { title: "밝은 하부, 어두운 상부", text: `상부장(${combo.upper.name})을 어둡게 잡아 시선을 위로 끌어올렸습니다. 개성이 분명한 구성이라 층고가 높은 공간에서 특히 좋습니다.` }
+    if (colour) return { title: "컬러 포인트", text: `${colour.name} 한 가지를 포인트로 쓰고, 나머지는 차분한 색으로 받쳤습니다.` }
+    if (wood) return { title: "우드와 무채색", text: `우드가 들어가 따뜻함을 더하고, 나머지는 무채색으로 정리했습니다.` }
+    return { title: Math.abs(top - lo) > 25 ? "상판으로 대비" : "톤온톤", text: Math.abs(top - lo) > 25 ? `도어는 비슷한 톤으로 맞추고 상판(${combo.top.name})으로 대비를 줬습니다.` : `비슷한 밝기의 색을 겹쳐 차분하고 정돈된 인상을 만듭니다.` }
 }
 // display scale: spreads the useful 60–90 band of raw scores over the meter
 const disp = (r: number) => Math.round(Math.max(0, Math.min(98, r < 60 ? r : 60 + (r - 60) * 1.45)))
@@ -352,83 +381,617 @@ function nearestStone(it: Item): string {
     return best
 }
 
-/* ---------- mockup ---------- */
-function Mockup({ c, active, onPick }: { c: Combo; active: Role | null; onPick: (r: Role) => void }) {
-    const ring = (r: Role) => (active === r ? { stroke: "#111", strokeWidth: 3 } : { stroke: "none" })
-    const door = (x: number, y: number, w: number, h: number, hex: string, key: string, grooveTop = true) => (
-        <g key={key}>
-            <rect x={x} y={y} width={w} height={h} fill={hex} />
-            <rect x={x} y={y} width={w} height={h} fill="url(#ch-sheen)" />
-            {grooveTop && <rect x={x} y={y} width={w} height={3} fill={shade(hex, -0.22)} />}
-            <rect x={x + w - 1} y={y} width={1.5} height={h} fill={shade(hex, -0.28)} />
+/* ---------- mockup: a small 3D kitchen seen from a raised three-quarter view ---------- */
+type V3 = [number, number, number]
+const sub3 = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+const norm3 = (a: V3): V3 => { const l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l] }
+const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]
+const MW = 1000, MH = 620
+const CAM: V3 = [5.5, 2.05, 5.4]
+const proj = (() => {
+    const T: V3 = [2.25, 0.85, 0.7]
+    const f = norm3(sub3(T, CAM)), r = norm3(cross3(f, [0, 1, 0])), u = cross3(r, f)
+    const focal = MW * 0.98
+    return (p: V3): [number, number] => {
+        const d = sub3(p, CAM)
+        const z = dot3(d, f)
+        return [MW / 2 + (focal * dot3(d, r)) / z, MH / 2 - (focal * dot3(d, u)) / z + 10]
+    }
+})()
+const poly = (pts: V3[]) => pts.map((p) => proj(p).map((v) => v.toFixed(1)).join(",")).join(" ")
+// a point on a quad (a bottom-left, b bottom-right, c top-right, d top-left)
+const onQuad = (q: V3[], s: number, t: number) => lerp3(lerp3(q[0], q[1], s), lerp3(q[3], q[2], s), t)
+const seeded = (seed: string) => {
+    let h = 2166136261
+    for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619)
+    return () => { h += 0x6d2b79f5; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+type Box = { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
+function boxFaces(b: Box) {
+    const { x0, x1, y0, y1, z0, z1 } = b
+    const out: { k: "front" | "top" | "right" | "left"; q: V3[] }[] = []
+    if (CAM[2] > z1) out.push({ k: "front", q: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]] })
+    if (CAM[0] > x1) out.push({ k: "right", q: [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]] })
+    if (CAM[0] < x0) out.push({ k: "left", q: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]] })
+    if (CAM[1] > y1) out.push({ k: "top", q: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]] })
+    return out
+}
+const LIGHT: Record<string, number> = { front: 0, top: 0.1, right: -0.2, left: -0.12 }
+const VEINY = /calacatta|statuario|marm|carrara|onice|onyx|invisible|patagonia|arabescato|taj|bianco|golden|oro|venato|emperador|엠페라도르|대리석|마블|테라조/i
+
+function Surface({ q, it, face, grain, id }: { q: V3[]; it: Item; face: string; grain: "h" | "v" | "stone" | "none"; id: string }) {
+    const fill = shade(it.hex, LIGHT[face] ?? 0)
+    const rnd = seeded(it.id + id)
+    const lines: React.ReactNode[] = []
+    if (it.wood && grain !== "stone") {
+        const n = face === "top" ? 26 : 34
+        for (let i = 0; i < n; i++) {
+            const t0 = (i + rnd() * 0.8) / n, amp = 0.004 + rnd() * 0.01, ph = rnd() * 6
+            const pts: V3[] = []
+            for (let k = 0; k <= 12; k++) {
+                const s = k / 12, w = t0 + amp * Math.sin(ph + s * 7)
+                pts.push(grain === "v" ? onQuad(q, w, s) : onQuad(q, s, w))
+            }
+            lines.push(<polyline key={i} points={poly(pts)} fill="none" stroke={shade(it.hex, rnd() > 0.5 ? -0.16 : 0.1)} strokeWidth={0.5 + rnd() * 0.9} strokeOpacity={0.35 + rnd() * 0.3} />)
+        }
+    }
+    if (grain === "stone") {
+        const strong = VEINY.test(it.name)
+        const dark = it.lab[0] < 55
+        const n = strong ? 7 : 3
+        for (let i = 0; i < n; i++) {
+            let s = rnd(), t = rnd(), a = rnd() * Math.PI
+            const pts: V3[] = []
+            for (let k = 0; k < 14; k++) {
+                pts.push(onQuad(q, Math.min(1, Math.max(0, s)), Math.min(1, Math.max(0, t))))
+                a += (rnd() - 0.5) * 0.9
+                s += Math.cos(a) * 0.07
+                t += Math.sin(a) * 0.12
+            }
+            lines.push(<polyline key={"v" + i} points={poly(pts)} fill="none" stroke={dark ? shade(it.hex, 0.45) : shade(it.hex, -0.38)}
+                strokeWidth={strong ? 0.8 + rnd() * 1.6 : 0.6} strokeOpacity={strong ? 0.35 + rnd() * 0.3 : 0.18} strokeLinecap="round" />)
+        }
+    }
+    return (
+        <g>
+            <polygon points={poly(q)} fill={fill} />
+            {lines.length > 0 && <g clipPath={`url(#cp-${id})`}>{lines}</g>}
+            {lines.length > 0 && <clipPath id={`cp-${id}`}><polygon points={poly(q)} /></clipPath>}
+            {grain === "stone" && <polygon points={poly(q)} fill="#fff" filter="url(#ch-noise)" opacity={0.7} />}
+            {face === "front" && <polygon points={poly(q)} fill="url(#ch-sheen)" />}
         </g>
     )
-    const W = 800
+}
+// door seams on a front quad: columns, plus optional horizontal splits (t values from the bottom)
+function Seams({ q, cols, rows, hex }: { q: V3[]; cols: number; rows: number[]; hex: string }) {
+    const st = shade(hex, -0.42)
+    const out: React.ReactNode[] = []
+    for (let i = 1; i < cols; i++) out.push(<line key={"c" + i} {...xy(onQuad(q, i / cols, 0), onQuad(q, i / cols, 1))} stroke={st} strokeWidth={1.1} strokeOpacity={0.75} />)
+    rows.forEach((t, i) => out.push(<line key={"r" + i} {...xy(onQuad(q, 0, t), onQuad(q, 1, t))} stroke={st} strokeWidth={1.1} strokeOpacity={0.75} />))
+    return <g>{out}</g>
+}
+const xy = (a: V3, b: V3) => { const p = proj(a), q = proj(b); return { x1: p[0], y1: p[1], x2: q[0], y2: q[1] } }
+
+function Cabinet({ b, it, cols, rows = [], grainDir = "h", id, gola = false }: { b: Box; it: Item; cols: number; rows?: number[]; grainDir?: "h" | "v"; id: string; gola?: boolean }) {
     return (
-        <svg viewBox={`0 0 ${W} 470`} style={{ width: "100%", height: "auto", display: "block" }} role="img" aria-label="추천 조합 주방 미리보기">
+        <g>
+            {boxFaces(b).map(({ k, q }) => (
+                <g key={k}>
+                    <Surface q={q} it={it} face={k} grain={grainDir} id={id + k} />
+                    {k === "front" && <Seams q={q} cols={cols} rows={rows} hex={it.hex} />}
+                    {k === "front" && gola && <polygon points={poly([onQuad(q, 0, 0.93), onQuad(q, 1, 0.93), onQuad(q, 1, 0.97), onQuad(q, 0, 0.97)])} fill={shade(it.hex, -0.55)} opacity={0.85} />}
+                </g>
+            ))}
+        </g>
+    )
+}
+function Slab({ b, it, id }: { b: Box; it: Item; id: string }) {
+    return (
+        <g>
+            {boxFaces(b).map(({ k, q }) => <Surface key={k} q={q} it={it} face={k} grain="stone" id={id + k} />)}
+        </g>
+    )
+}
+function Outline({ boxes }: { boxes: Box[] }) {
+    return <g pointerEvents="none">{boxes.flatMap((b, i) => boxFaces(b).map(({ k, q }) => <polygon key={i + k} points={poly(q)} fill="rgba(255,255,255,0.08)" stroke="#111" strokeWidth={2.4} strokeLinejoin="round" />))}</g>
+}
+
+// layout (metres): back wall at z=0, left wall at x=0
+const B_TALL: Box = { x0: 0, x1: 1.24, y0: 0.08, y1: 2.42, z0: 0, z1: 0.62 }
+const B_BASE: Box = { x0: 1.24, x1: 4.7, y0: 0.1, y1: 0.86, z0: 0, z1: 0.6 }
+const B_TOP: Box = { x0: 1.24, x1: 4.72, y0: 0.86, y1: 0.92, z0: 0, z1: 0.64 }
+const B_UP: Box = { x0: 1.9, x1: 4.7, y0: 1.5, y1: 2.22, z0: 0, z1: 0.36 }
+const B_ISL: Box = { x0: 1.45, x1: 3.95, y0: 0.1, y1: 0.86, z0: 1.75, z1: 2.65 }
+const B_ITOP: Box = { x0: 1.42, x1: 3.98, y0: 0.86, y1: 0.92, z0: 1.72, z1: 2.68 }
+const ROLE_BOX: Record<Role, Box[]> = { tall: [B_TALL], base: [B_BASE, B_ISL], top: [B_TOP, B_ITOP], upper: [B_UP], wall: [] }
+
+function Mockup({ c, active, onPick }: { c: Combo; active: Role | null; onPick: (r: Role) => void }) {
+    const wallQ: V3[] = [[0, 0, 0], [6.4, 0, 0], [6.4, 2.75, 0], [0, 2.75, 0]]
+    const lwallQ: V3[] = [[0, 0, 4.8], [0, 0, 0], [0, 2.75, 0], [0, 2.75, 4.8]]
+    const floorQ: V3[] = [[0, 0, 6], [7, 0, 6], [7, 0, 0], [0, 0, 0]]
+    const pick = (r: Role) => ({ onClick: () => onPick(r), style: { cursor: "pointer" } })
+    const planks = Array.from({ length: 34 }, (_, i) => i * 0.2)
+    const ovenQ: V3[] = [[0.66, 0.92, 0.621], [1.2, 0.92, 0.621], [1.2, 1.46, 0.621], [0.66, 1.46, 0.621]]
+    return (
+        <svg viewBox={`0 0 ${MW} ${MH}`} style={{ width: "100%", height: "auto", display: "block" }} role="img" aria-label="추천 조합 주방 미리보기">
             <defs>
                 <linearGradient id="ch-sheen" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#fff" stopOpacity="0.10" />
-                    <stop offset="0.55" stopColor="#fff" stopOpacity="0" />
-                    <stop offset="1" stopColor="#000" stopOpacity="0.08" />
+                    <stop offset="0" stopColor="#fff" stopOpacity="0.12" />
+                    <stop offset="0.5" stopColor="#fff" stopOpacity="0" />
+                    <stop offset="1" stopColor="#000" stopOpacity="0.1" />
                 </linearGradient>
-                <linearGradient id="ch-wall" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#fff" stopOpacity="0.08" />
+                <linearGradient id="ch-led" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="#FFF3DC" stopOpacity="0.55" />
+                    <stop offset="1" stopColor="#FFF3DC" stopOpacity="0" />
+                </linearGradient>
+                <linearGradient id="ch-wallshade" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stopColor="#000" stopOpacity="0.1" />
+                    <stop offset="0.6" stopColor="#000" stopOpacity="0" />
                     <stop offset="1" stopColor="#000" stopOpacity="0.06" />
                 </linearGradient>
-                <linearGradient id="ch-floor" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0" stopColor="#CFC6BA" />
-                    <stop offset="1" stopColor="#B9AEA0" />
-                </linearGradient>
-                <radialGradient id="ch-light" cx="0.62" cy="0.1" r="0.8">
-                    <stop offset="0" stopColor="#fff" stopOpacity="0.16" />
-                    <stop offset="1" stopColor="#fff" stopOpacity="0" />
+                <radialGradient id="ch-window" cx="0.08" cy="0.2" r="0.9">
+                    <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
+                    <stop offset="0.6" stopColor="#fff" stopOpacity="0.04" />
+                    <stop offset="1" stopColor="#000" stopOpacity="0.1" />
+                </radialGradient>
+                <filter id="ch-noise" x="0" y="0" width="100%" height="100%">
+                    <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="4" />
+                    <feColorMatrix type="saturate" values="0" />
+                    <feComponentTransfer><feFuncA type="table" tableValues="0 0.1" /></feComponentTransfer>
+                    <feComposite in2="SourceGraphic" operator="in" />
+                </filter>
+                <filter id="ch-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9" /></filter>
+                <filter id="ch-blur-s" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" /></filter>
+                <radialGradient id="ch-glow" cx="0.5" cy="0.5" r="0.5">
+                    <stop offset="0" stopColor="#FFE9C2" stopOpacity="0.9" />
+                    <stop offset="1" stopColor="#FFE9C2" stopOpacity="0" />
                 </radialGradient>
             </defs>
-            {/* wall */}
-            <g onClick={() => onPick("wall")} style={{ cursor: "pointer" }}>
-                <rect x="0" y="0" width={W} height="420" fill={c.wall.hex} />
-                <rect x="0" y="0" width={W} height="420" fill="url(#ch-wall)" />
-                <rect x="1.5" y="1.5" width={W - 3} height="417" fill="none" {...ring("wall")} />
+            <rect width={MW} height={MH} fill="#E9E6E1" />
+            {/* floor: light oak planks */}
+            <polygon points={poly(floorQ)} fill="#CDBFAE" />
+            {planks.map((x) => <line key={x} {...xy([x, 0, 0], [x, 0, 6])} stroke="#B3A390" strokeWidth={0.7} strokeOpacity={0.5} />)}
+            <polygon points={poly(floorQ)} fill="#fff" filter="url(#ch-noise)" opacity={0.6} />
+            {/* walls */}
+            <g {...pick("wall")}>
+                <polygon points={poly(wallQ)} fill={c.wall.hex} />
+                <polygon points={poly(lwallQ)} fill={shade(c.wall.hex, -0.1)} />
+                <polygon points={poly(wallQ)} fill="url(#ch-wallshade)" />
+                {active === "wall" && <polygon points={poly(wallQ)} fill="none" stroke="#111" strokeWidth={2.4} />}
             </g>
-            <rect x="0" y="420" width={W} height="50" fill="url(#ch-floor)" />
-            {/* tall unit */}
-            <g onClick={() => onPick("tall")} style={{ cursor: "pointer" }}>
-                {door(48, 34, 84, 200, c.tall.hex, "t1")}
-                {door(134, 34, 84, 200, c.tall.hex, "t2")}
-                {door(48, 236, 84, 176, c.tall.hex, "t3")}
-                {door(134, 236, 84, 176, c.tall.hex, "t4")}
-                <rect x="48" y="412" width="170" height="8" fill={shade(c.tall.hex, -0.45)} />
-                <rect x="46.5" y="32.5" width="173" height="389" fill="none" {...ring("tall")} />
+            {/* contact shadows */}
+            <polygon points={poly([[1.3, 0.001, 2.8], [4.15, 0.001, 2.8], [4.15, 0.001, 1.6], [1.3, 0.001, 1.6]])} fill="#000" opacity={0.28} filter="url(#ch-blur)" />
+            <polygon points={poly([[0, 0.001, 0.8], [4.8, 0.001, 0.8], [4.8, 0.001, 0], [0, 0.001, 0]])} fill="#000" opacity={0.2} filter="url(#ch-blur)" />
+            <polygon points={poly([[1.9, 1.3, 0.001], [4.7, 1.3, 0.001], [4.7, 1.5, 0.001], [1.9, 1.5, 0.001]])} fill="#000" opacity={0.22} filter="url(#ch-blur-s)" />
+            {/* plinths */}
+            <polygon points={poly([[1.24, 0, 0.54], [4.7, 0, 0.54], [4.7, 0.1, 0.54], [1.24, 0.1, 0.54]])} fill="#2B2926" />
+            <polygon points={poly([[1.5, 0, 2.6], [3.9, 0, 2.6], [3.9, 0.1, 2.6], [1.5, 0.1, 2.6]])} fill="#2B2926" />
+            <polygon points={poly([[3.9, 0, 2.6], [3.9, 0, 1.8], [3.9, 0.1, 1.8], [3.9, 0.1, 2.6]])} fill="#1E1C1A" />
+            {/* tall unit with built-in oven */}
+            <g {...pick("tall")}>
+                <Cabinet b={B_TALL} it={c.tall} cols={2} rows={[0.36, 0.6]} grainDir="v" id="tall" />
+                <polygon points={poly(ovenQ)} fill="#1B1B1C" />
+                <polygon points={poly([onQuad(ovenQ, 0.08, 0.12), onQuad(ovenQ, 0.92, 0.12), onQuad(ovenQ, 0.92, 0.78), onQuad(ovenQ, 0.08, 0.78)])} fill="#2A2C2E" />
+                <polygon points={poly([onQuad(ovenQ, 0.1, 0.5), onQuad(ovenQ, 0.5, 0.78), onQuad(ovenQ, 0.65, 0.78), onQuad(ovenQ, 0.25, 0.5)])} fill="#fff" opacity={0.07} />
+                <line {...xy(onQuad(ovenQ, 0.1, 0.88), onQuad(ovenQ, 0.9, 0.88))} stroke="#9A9A9A" strokeWidth={1.5} />
             </g>
-            {/* upper */}
-            <g onClick={() => onPick("upper")} style={{ cursor: "pointer" }}>
-                {[0, 1, 2, 3, 4].map((i) => door(250 + i * 102, 58, 100, 128, c.upper.hex, "u" + i, false))}
-                <rect x="250" y="186" width="508" height="4" fill={shade(c.upper.hex, -0.35)} />
-                <rect x="248.5" y="56.5" width="511" height="135" fill="none" {...ring("upper")} />
-            </g>
-            {/* countertop */}
-            <g onClick={() => onPick("top")} style={{ cursor: "pointer" }}>
-                <rect x="240" y="276" width="530" height="16" fill={c.top.hex} />
-                <rect x="240" y="276" width="530" height="3" fill={shade(c.top.hex, 0.25)} />
-                <rect x="240" y="289" width="530" height="3" fill={shade(c.top.hex, -0.2)} />
-                <rect x="238.5" y="274.5" width="533" height="19" fill="none" {...ring("top")} />
-            </g>
-            {/* tap */}
-            <path d="M560 276 v-34 q0 -12 12 -12 h14" fill="none" stroke="#8D8A86" strokeWidth="4" strokeLinecap="round" />
-            {/* base */}
-            <g onClick={() => onPick("base")} style={{ cursor: "pointer" }}>
-                {[0, 1, 2, 3, 4].map((i) => (
-                    <g key={"b" + i}>
-                        {door(244 + i * 105, 294, 103, 38, c.base.hex, "bt" + i)}
-                        {door(244 + i * 105, 334, 103, 78, c.base.hex, "bb" + i)}
+            {/* back run */}
+            <g {...pick("base")}><Cabinet b={B_BASE} it={c.base} cols={6} rows={[0.62]} id="base" gola /></g>
+            <polygon points={poly([[1.9, 0.921, 0.001], [4.7, 0.921, 0.001], [4.7, 1.5, 0.001], [1.9, 1.5, 0.001]])} fill="url(#ch-led)" pointerEvents="none" />
+            <g {...pick("top")}><Slab b={B_TOP} it={c.top} id="top" /></g>
+            {/* hob on the back top */}
+            <polygon points={poly([[3.3, 0.922, 0.1], [4.05, 0.922, 0.1], [4.05, 0.922, 0.56], [3.3, 0.922, 0.56]])} fill="#141414" opacity={0.92} pointerEvents="none" />
+            <g {...pick("upper")}><Cabinet b={B_UP} it={c.upper} cols={4} id="upper" /></g>
+            {/* island */}
+            <g {...pick("base")}><Cabinet b={B_ISL} it={c.base} cols={4} rows={[0.62]} id="isl" gola /></g>
+            <g {...pick("top")}><Slab b={B_ITOP} it={c.top} id="itop" /></g>
+            {/* tap + vase on the island */}
+            <path d={(() => { const a = proj([2.75, 0.92, 1.85]), b = proj([2.75, 1.22, 1.85]), e = proj([2.75, 1.2, 2.02]); return `M${a[0]},${a[1]} L${b[0]},${b[1]} Q${b[0]},${b[1] - 8} ${e[0]},${e[1]}` })()} fill="none" stroke="#2A2A2A" strokeWidth={3.2} strokeLinecap="round" pointerEvents="none" />
+            {(() => { const p = proj([3.55, 0.92, 2.3]), h = proj([3.55, 1.12, 2.3]); return <g pointerEvents="none"><ellipse cx={p[0]} cy={p[1] - 1} rx={10} ry={4} fill="#000" opacity={0.15} /><path d={`M${p[0] - 7},${p[1]} Q${p[0] - 11},${(p[1] + h[1]) / 2} ${p[0] - 4},${h[1]} L${p[0] + 4},${h[1]} Q${p[0] + 11},${(p[1] + h[1]) / 2} ${p[0] + 7},${p[1]} Z`} fill="#D9D4CB" /><path d={`M${p[0]},${h[1]} q-6,-22 -14,-30 M${p[0]},${h[1]} q4,-26 12,-34`} stroke="#6E7A5E" strokeWidth={1.4} fill="none" /></g> })()}
+            {/* pendants */}
+            {[2.15, 3.25].map((x) => {
+                const top = proj([x, 2.75, 2.2]), lamp = proj([x, 1.78, 2.2])
+                return (
+                    <g key={x} pointerEvents="none">
+                        <line x1={top[0]} y1={top[1]} x2={lamp[0]} y2={lamp[1]} stroke="#3A3A3A" strokeWidth={1} />
+                        <circle cx={lamp[0]} cy={lamp[1] + 12} r={34} fill="url(#ch-glow)" opacity={0.6} />
+                        <path d={`M${lamp[0] - 15},${lamp[1] + 13} Q${lamp[0]},${lamp[1] - 6} ${lamp[0] + 15},${lamp[1] + 13} Z`} fill="#2B2B2B" />
+                        <ellipse cx={lamp[0]} cy={lamp[1] + 13} rx={15} ry={3} fill="#FFE7BA" />
                     </g>
-                ))}
-                <rect x="244" y="412" width="523" height="8" fill={shade(c.base.hex, -0.45)} />
-                <rect x="242.5" y="292.5" width="526" height="129" fill="none" {...ring("base")} />
-            </g>
-            <rect x="0" y="0" width={W} height="470" fill="url(#ch-light)" pointerEvents="none" />
+                )
+            })}
+            {active && active !== "wall" && <Outline boxes={ROLE_BOX[active]} />}
+            <rect width={MW} height={MH} fill="url(#ch-window)" pointerEvents="none" />
         </svg>
+    )
+}
+
+/* ---------- photo kitchen: the Design Studio photograph re-materialised in WebGL ---------- */
+const IMG_W = 2000
+const IMG_H = 1283
+type Stone = { name: string; type: number; base: string; vein: string; accent: string; amt: number; scale: number; polish: number }
+// stone types: 0 marble, 1 quartz speckle, 2 concrete/ceramic, 3 granite, 4 terrazzo, 5 wood top
+const STONE_GROUPS: { name: string; items: Stone[] }[] = [
+    {
+        name: "천연 대리석",
+        items: [
+            { name: "비앙코 카라라", type: 0, base: "#E6E5E2", vein: "#8E9296", accent: "#B9BCBE", amt: 0.55, scale: 1.2, polish: 0.5 },
+            { name: "칼라카타 골드", type: 0, base: "#EEEBE5", vein: "#8C7C63", accent: "#C8B999", amt: 0.85, scale: 0.7, polish: 0.5 },
+            { name: "스타투아리오", type: 0, base: "#F0F0EE", vein: "#5E6266", accent: "#A6A9AC", amt: 0.9, scale: 0.6, polish: 0.5 },
+            { name: "아라베스카토", type: 0, base: "#ECEBE8", vein: "#4F5256", accent: "#8E9194", amt: 1.0, scale: 1.0, polish: 0.5 },
+            { name: "엠페라도르 다크", type: 0, base: "#4A3527", vein: "#B99C7E", accent: "#2E2017", amt: 0.8, scale: 1.4, polish: 0.5 },
+            { name: "네로 마르퀴나", type: 0, base: "#1C1C1D", vein: "#E2E2E0", accent: "#3A3A3B", amt: 0.6, scale: 0.9, polish: 0.55 },
+        ],
+    },
+    {
+        name: "세라믹",
+        items: [
+            { name: "시멘트 그레이", type: 2, base: "#8D8A86", vein: "#7A7773", accent: "#A19E99", amt: 0.5, scale: 1.0, polish: 0.0 },
+            { name: "퓨어 화이트", type: 2, base: "#E8E7E3", vein: "#DCDAD5", accent: "#F2F1EE", amt: 0.25, scale: 1.0, polish: 0.15 },
+            { name: "칼라카타 세라믹", type: 0, base: "#ECEAE6", vein: "#7E776C", accent: "#BDB6AA", amt: 0.75, scale: 0.8, polish: 0.15 },
+            { name: "트래버틴", type: 2, base: "#CDBBA0", vein: "#A99271", accent: "#DDCFB9", amt: 0.8, scale: 2.2, polish: 0.0 },
+            { name: "오닉스 블랙", type: 0, base: "#232322", vein: "#6E6A64", accent: "#3B3936", amt: 0.5, scale: 1.1, polish: 0.15 },
+            { name: "코르텐 메탈", type: 2, base: "#6E4430", vein: "#4B2A1C", accent: "#8E5A3B", amt: 1.0, scale: 1.6, polish: 0.0 },
+        ],
+    },
+    {
+        name: "엔지니어드 스톤",
+        items: [
+            { name: "퓨어 화이트", type: 1, base: "#EEEDEA", vein: "#D7D5D0", accent: "#FFFFFF", amt: 0.2, scale: 1.0, polish: 0.35 },
+            { name: "클라우드 화이트", type: 1, base: "#E3E1DC", vein: "#BDBAB3", accent: "#F6F5F2", amt: 0.5, scale: 1.0, polish: 0.35 },
+            { name: "콘크리트 그레이", type: 1, base: "#A3A19C", vein: "#7E7C78", accent: "#C3C1BC", amt: 0.6, scale: 1.0, polish: 0.2 },
+            { name: "샌드 베이지", type: 1, base: "#CFC2AE", vein: "#A89A84", accent: "#E5DCCD", amt: 0.6, scale: 1.0, polish: 0.3 },
+            { name: "칼라카타 쿼츠", type: 0, base: "#F1F0EC", vein: "#9A938A", accent: "#CFC9C0", amt: 0.6, scale: 0.75, polish: 0.35 },
+            { name: "스타라이트 블랙", type: 1, base: "#1D1D1E", vein: "#3A3A3C", accent: "#C9C9C9", amt: 0.8, scale: 1.0, polish: 0.4 },
+        ],
+    },
+    {
+        name: "화강석 · 기타",
+        items: [
+            { name: "앱솔루트 블랙", type: 3, base: "#1A1A1B", vein: "#2A2A2B", accent: "#3C3C3E", amt: 0.4, scale: 1.0, polish: 0.5 },
+            { name: "스틸 그레이", type: 3, base: "#5C5C5E", vein: "#2A2A2C", accent: "#A9A9AA", amt: 1.0, scale: 1.0, polish: 0.45 },
+            { name: "비앙코 화강석", type: 3, base: "#C9C7C3", vein: "#3E3D3D", accent: "#8F8D8A", amt: 1.0, scale: 1.0, polish: 0.4 },
+            { name: "테라조", type: 4, base: "#E2DDD5", vein: "#8E8A84", accent: "#B88E73", amt: 1.0, scale: 1.0, polish: 0.15 },
+            { name: "솔리드 화이트", type: 2, base: "#EFEEEB", vein: "#E6E5E1", accent: "#F7F6F4", amt: 0.1, scale: 1.0, polish: 0.1 },
+            { name: "오크 원목", type: 5, base: "#B48C5C", vein: "#7E5B35", accent: "#C9A273", amt: 1.0, scale: 1.0, polish: 0.05 },
+        ],
+    },
+]
+
+/* ---------------- WebGL ---------------- */
+
+const VS = `#version 300 es
+in vec2 p; out vec2 vUv;
+void main(){ vUv = vec2(p.x*0.5+0.5, 0.5-p.y*0.5); gl_Position = vec4(p,0.,1.); }`
+
+const FS = `#version 300 es
+precision highp float;
+in vec2 vUv; out vec4 o;
+uniform sampler2D uPhoto, uMask, uShade;
+uniform int uDoorMat, uTallMat, uUpMat; uniform vec3 uDoorA, uDoorB, uTallA, uTallB, uUpA, uUpB; uniform float uKeepUp;
+uniform int uStoneType; uniform vec3 uSB, uSV, uSA; uniform vec3 uSP; // amt, scale, polish
+uniform mat3 uHTop, uHFall, uHBack, uHFront, uHUp, uHTall; uniform vec4 uView; uniform float uZoom;
+uniform float uMix; uniform vec3 uKeep;
+const vec2 RES = vec2(${IMG_W}.0, ${IMG_H}.0);
+const vec3 LW = vec3(0.2126,0.7152,0.0722);
+vec3 toLin(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045,c)); }
+vec3 toSrgb(vec3 c){ c=max(c,0.); return mix(c*12.92, 1.055*pow(c,vec3(1./2.4))-0.055, step(0.0031308,c)); }
+float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<6;i++){ s+=a*vn(p); p=p*2.03+vec2(17.1,9.3); a*=.5; } return s; }
+vec2 hom(mat3 H, vec2 px){ vec3 q = H*vec3(px,1.); return q.xy/q.z; }
+float lum(vec3 c){ return dot(c,LW); }
+
+// --- stone patterns in metres ---
+vec3 stone(vec2 p){
+  float sc = uSP.y; vec3 col = uSB;
+  if(uStoneType==0){ // marble: domain-warped veins
+    vec2 q = p*1.6/sc;
+    float w = fbm(q*1.3 + vec2(fbm(q*2.1), fbm(q*2.1+5.2))*1.6);
+    float band = abs(sin((q.x*0.9 + q.y*1.9 + w*4.2)*1.7));
+    float vein = 1.0-smoothstep(0.0, 0.035+0.03*fbm(q*6.), band);
+    float halo = 1.0-smoothstep(0.0, 0.32, band);
+    float w2 = fbm(q*3.7+11.);
+    float band2 = abs(sin((q.x*2.3 - q.y*1.2 + w2*5.)*2.1));
+    float fine = (1.0-smoothstep(0.0,0.02,band2))*smoothstep(0.55,0.75,fbm(q*1.1+3.));
+    col = mix(col, uSA, halo*0.35*uSP.x);
+    col = mix(col, uSV, clamp(vein*uSP.x + fine*0.55*uSP.x, 0., 1.));
+    col *= 0.97 + 0.06*fbm(p*40.);
+  } else if(uStoneType==1){ // quartz: fine speckle + soft cloud
+    float cl = fbm(p*2.2);
+    col = mix(uSB, uSV, smoothstep(0.35,0.8,cl)*0.35*uSP.x);
+    float s1 = vn(p*520.), s2 = vn(p*260.+7.);
+    col = mix(col, uSV, step(0.86, s1)*0.6*uSP.x);
+    col = mix(col, uSA, step(0.9, s2)*0.7*uSP.x);
+  } else if(uStoneType==2){ // ceramic / concrete / travertine
+    float cl = fbm(p*1.4/uSP.y);
+    float st = fbm(vec2(p.x*0.6, p.y*9.)/uSP.y);
+    col = mix(uSB, uSV, smoothstep(0.3,0.85,cl)*0.6*uSP.x);
+    col = mix(col, uSA, smoothstep(0.55,0.8,st)*0.35*uSP.x);
+    col *= 0.96 + 0.08*vn(p*300.);
+  } else if(uStoneType==3){ // granite: multi-tone crystals
+    float a = vn(p*180.), b = vn(p*95.+3.1), c = vn(p*240.+8.);
+    col = uSB;
+    col = mix(col, uSV, smoothstep(0.58,0.7,b)*uSP.x);
+    col = mix(col, uSA, smoothstep(0.62,0.74,a)*0.9*uSP.x);
+    col *= 0.9 + 0.2*c;
+  } else if(uStoneType==4){ // terrazzo: chips
+    vec2 g = p*22.; vec2 i = floor(g); float md = 9.; float id = 0.;
+    for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 n=vec2(x,y); vec2 r=n+vec2(h21(i+n),h21(i+n+3.1))-fract(g);
+      float d=dot(r,r); if(d<md){ md=d; id=h21(i+n+9.7);} }
+    float chip = 1.0-smoothstep(0.06,0.09,md*(0.6+id));
+    vec3 cc = id<0.45 ? uSV : (id<0.7 ? uSA : vec3(0.85,0.84,0.8));
+    col = mix(uSB*(0.97+0.06*vn(p*200.)), cc, chip*step(0.25,id));
+  } else { // oak worktop
+    float n = fbm(vec2(p.x*1.5, p.y*18.));
+    float r = sin((p.y*60. + n*9.)*1.);
+    col = mix(uSB, uSV, (0.5+0.5*r)*0.5 + fbm(vec2(p.x*20., p.y*300.))*0.25);
+  }
+  return col;
+}
+
+// procedural flute (vertical half-round grooves), resolution independent and anti-aliased
+float flute(float u, float pitch){
+  float x = u/pitch; float s = fract(x);
+  float w = fwidth(x);
+  float prof = 0.78 + 0.22*pow(sin(3.14159*s), 0.7) + 0.07*(s-0.5);
+  float edge = 1.0 - 0.32*exp(-s*16.0) - 0.12*exp(-(1.0-s)*22.0);
+  return mix(prof*edge, 0.9, smoothstep(0.3, 0.85, w));
+}
+vec3 wood(vec2 px, vec3 a, vec3 b){
+  float n = fbm(vec2(px.x*0.012, px.y*0.0018));
+  float r = sin(px.x*0.11 + n*10.0);
+  float fine = fbm(vec2(px.x*0.55, px.y*0.012));
+  float t = clamp(0.45 + 0.28*r + (fine-0.5)*0.55 + (fbm(px*0.004)-0.5)*0.4, 0., 1.);
+  return mix(b, a, t);
+}
+
+// t = 0 at the top of the panel, 1 at the bottom
+vec3 finish(int mat, vec3 A, vec3 B, vec2 px, float E, float detail, float gap, float fu, vec3 env, float t){
+  vec3 alb = A; float d = gap;
+  if(mat==0){ d = gap*flute(fu, 0.0105); }
+  else if(mat==4){ alb = wood(px, A, B); }
+  vec3 c = alb*E*d;
+  if(mat==1){ c += env*0.012; }
+  else if(mat==3){ c *= 0.985; }
+  else if(mat==4){ c += env*0.015; }
+  else if(mat==2 || mat==5){
+    // lacquer / glass: deeper diffuse, soft room reflection, a sky sheen that fades down the panel
+    float k = (mat==5 ? 1.0 : 0.75) * (1.0 - 0.75*clamp(lum(alb)*1.4, 0., 1.));
+    c *= mix(1.0, 0.86, k);
+    float fres = mix(0.025, 0.06, k);
+    c += env*fres*gap;
+    float sheen = pow(1.0-clamp(t,0.,1.), 4.0)*0.06*k;
+    float streak = smoothstep(0.93, 1.0, sin(px.x*0.0105 + px.y*0.0042 + 0.7))*0.05*k;
+    c += vec3(sheen + streak)*smoothstep(0.4, 0.9, gap);
+  }
+  return c;
+}
+
+void main(){
+  vec2 uv = uView.xy + vUv*uView.zw;
+  vec2 px = uv*RES;
+  vec3 ph = toLin(texture(uPhoto, uv).rgb);
+  if(uZoom > 1.01){ vec3 bl = toLin(textureLod(uPhoto, uv, 1.0).rgb); ph = max(ph + (ph-bl)*0.45*min(uZoom-1.0,1.0), 0.0); }
+  vec3 m = texture(uMask, uv).rgb;
+  vec3 sh = texture(uShade, uv).rgb*2.0;
+  float L = lum(ph);
+  vec3 refl = toLin(textureLod(uPhoto, uv, 5.5).rgb);
+  vec3 c = ph;
+  // doors (peninsula + upper + back run, already fluted in the photo)
+  bool upper = px.y < 515. && px.x < 1040.;
+  if(m.r>0.003 && ((upper && uKeepUp<0.5) || (!upper && uKeep.x<0.5))){
+    float base = max(sh.r*0.6189, 1e-3); float det = L/base;
+    float gap = mix(det, 1.0, smoothstep(0.62, 0.88, det));
+    float t;
+    if(upper) t = (px.y-278.)/233.;
+    else if(px.x > 1015.) t = (px.y-690.)/210.;
+    else { float y0 = 703. + (px.x-145.)*0.0734; float y1 = 985. + (px.x-145.)*0.2826; t = (px.y-y0)/(y1-y0); }
+    float fu = upper ? hom(uHUp, px).x : (px.x > 1015. ? px.x*0.0042 : hom(uHFront, px).x);
+    vec3 v = upper ? finish(uUpMat, uUpA, uUpB, px, base/0.72, det, gap, fu, refl, t)
+                   : finish(uDoorMat, uDoorA, uDoorB, px, base/0.72, det, gap, fu, refl, t);
+    c = mix(c, v, m.r);
+  }
+  if(m.g>0.003 && uKeep.y<0.5){
+    float base = max(sh.g*0.2134, 1e-3); float det = L/base;
+    float gap = mix(det, 1.0, smoothstep(0.55, 0.85, det));
+    float t = (px.y-280.)/660.;
+    vec3 v = finish(uTallMat, uTallA, uTallB, px, base/0.25, det, gap, hom(uHTall, px).x, refl, t);
+    c = mix(c, v, m.g);
+  }
+  if(m.b>0.003 && uKeep.z<0.5){
+    float base = max(sh.b*0.1574, 1e-3); float det = L/base;
+    float gap = mix(det, 1.0, smoothstep(0.5, 0.8, det));
+    vec2 sp; float topY = 686. + (px.x-139.)*(714.-686.)/(1016.-139.);
+    if(px.x>689. && px.y > 742. + (px.x-690.)*(718.-742.)/(326.)) { vec2 f = hom(uHFall, px); sp = vec2(2.8 + f.y, f.x); }
+    else if(px.y > topY) { sp = hom(uHTop, px); }
+    else { sp = hom(uHBack, px) + vec2(5.3, 2.1); }
+    vec3 alb = stone(sp);
+    vec3 v = alb*(base/0.2)*gap + refl*uSP.z*0.07;
+    c = mix(c, v, m.b);
+  }
+  c = mix(ph, c, uMix);
+  o = vec4(toSrgb(c), 1.0);
+}`
+
+function hexLin(h: string): [number, number, number] {
+    const n = parseInt(h.replace("#", ""), 16)
+    const f = (v: number) => {
+        v /= 255
+        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+    }
+    return [f((n >> 16) & 255), f((n >> 8) & 255), f(n & 255)]
+}
+
+// homography mapping 4 image points to 4 plane points (column-major mat3 for GLSL)
+function homography(src: number[][], dst: number[][]): number[] {
+    const A: number[][] = []
+    for (let i = 0; i < 4; i++) {
+        const [x, y] = src[i], [u, v] = dst[i]
+        A.push([x, y, 1, 0, 0, 0, -u * x, -u * y, u])
+        A.push([0, 0, 0, x, y, 1, -v * x, -v * y, v])
+    }
+    for (let c = 0; c < 8; c++) {
+        let p = c
+        for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r
+        ;[A[c], A[p]] = [A[p], A[c]]
+        for (let r = 0; r < 8; r++) {
+            if (r === c) continue
+            const k = A[r][c] / A[c][c]
+            for (let j = c; j < 9; j++) A[r][j] -= k * A[c][j]
+        }
+    }
+    const h = A.map((r, i) => r[8] / r[i])
+    const [a, b, cc, d, e, f, g, hh] = h
+    return [a, d, g, b, e, hh, cc, f, 1]
+}
+
+const H_TOP = homography([[139, 701], [690, 742], [1016, 716], [465, 675]], [[0, 0], [2.8, 0], [2.8, 1.0], [0, 1.0]])
+const H_FALL = homography([[690, 742], [1016, 718], [1016, 1090], [690, 1139]], [[0, 0], [1.0, 0], [1.0, 0.9], [0, 0.9]])
+const H_FRONT = homography([[145, 703], [690, 743], [690, 1139], [145, 985]], [[0, 0], [2.6, 0], [2.6, 0.9], [0, 0.9]])
+const H_UP = homography([[432, 278], [1036, 317], [1036, 511], [432, 506]], [[0, 0], [2.4, 0], [2.4, 0.72], [0, 0.72]])
+const H_TALL = homography([[1092, 309], [1521, 252], [1521, 978], [1092, 901]], [[0, 0], [1.8, 0], [1.8, 2.4], [0, 2.4]])
+const H_BACK = homography([[137, 506], [1036, 511], [1036, 686], [137, 684]], [[0, 0], [3.3, 0], [3.3, 0.62], [0, 0.62]])
+
+
+const PHOTO_URLS = [
+    "https://framerusercontent.com/images/YUvfdQdYqevk9MQjlh9jJlFsa0M.jpg",
+    "https://framerusercontent.com/images/PP1R6N7Q9mWnKjSXEQBDeuxjnU.png",
+    "https://framerusercontent.com/images/7LCjNhnydOY0JIOJdtMvJCWTk.png",
+]
+const mixHex = (h: string, k: number) => {
+    const [r, g, b] = hexToRgb(h)
+    const m = (c: number) => Math.max(0, Math.min(255, Math.round(k < 0 ? c * (1 + k) : c + (255 - c) * k)))
+    return "#" + [m(r), m(g), m(b)].map((v) => v.toString(16).padStart(2, "0")).join("")
+}
+function finishOf(it: Item): [number, string, string] {
+    return it.wood ? [4, mixHex(it.hex, 0.03), mixHex(it.hex, it.lab[0] > 60 ? -0.14 : -0.24)] : [1, it.hex, it.hex]
+}
+function stoneOf(it: Item): Stone {
+    if (/^s\d+\.\d+$/.test(it.id)) {
+        const [g, i] = it.id.slice(1).split(".").map(Number)
+        const s = STONE_GROUPS[g]?.items[i]
+        if (s) return s
+    }
+    const L = it.lab[0]
+    if (it.wood) return { name: it.name, type: 5, base: it.hex, vein: mixHex(it.hex, -0.35), accent: mixHex(it.hex, 0.12), amt: 1, scale: 1, polish: 0.05 }
+    if (VEINY.test(it.name)) return { name: it.name, type: 0, base: it.hex, vein: L > 55 ? mixHex(it.hex, -0.5) : mixHex(it.hex, 0.55), accent: mixHex(it.hex, L > 55 ? -0.18 : 0.2), amt: 0.7, scale: 0.9, polish: 0.3 }
+    return { name: it.name, type: 2, base: it.hex, vein: mixHex(it.hex, -0.1), accent: mixHex(it.hex, 0.08), amt: 0.5, scale: 1.2, polish: 0.1 }
+}
+// clickable regions in photo pixels
+const REGIONS: { r: Role; pts: number[][] }[] = [
+    { r: "upper", pts: [[432, 278], [1036, 317], [1036, 511], [432, 506]] },
+    { r: "tall", pts: [[1092, 309], [1521, 252], [1521, 978], [1092, 901]] },
+    { r: "top", pts: [[139, 690], [465, 668], [1016, 706], [1016, 1090], [690, 1139], [690, 742]] },
+    { r: "base", pts: [[145, 703], [690, 743], [690, 1139], [145, 985]] },
+    { r: "base", pts: [[1016, 690], [1090, 688], [1090, 900], [1016, 905]] },
+]
+function PhotoKitchen({ c, active, onPick, urls, onFail }: { c: Combo; active: Role | null; onPick: (r: Role) => void; urls: string[]; onFail: () => void }) {
+    const cv = useRef<HTMLCanvasElement>(null)
+    const ghost = useRef<HTMLCanvasElement>(null)
+    const st = useRef<any>(null)
+    const [ready, setReady] = useState(false)
+    const [size, setSize] = useState(0)
+    useEffect(() => {
+        const el = cv.current
+        if (!el) return
+        const fit = () => {
+            const dpr = Math.min(2, window.devicePixelRatio || 1)
+            const tw = Math.min(IMG_W, Math.round(el.clientWidth * dpr))
+            if (tw > 0 && el.width !== tw) { el.width = tw; el.height = Math.round((tw * IMG_H) / IMG_W); setSize(tw) }
+        }
+        const ro = new ResizeObserver(fit)
+        ro.observe(el)
+        fit()
+        return () => ro.disconnect()
+    }, [])
+    useEffect(() => {
+        const el = cv.current
+        if (!el) return
+        const gl = el.getContext("webgl2", { preserveDrawingBuffer: true, antialias: false }) as WebGL2RenderingContext
+        if (!gl) { onFail(); return }
+        const sh = (t: number, s: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); return o }
+        const pr = gl.createProgram()!
+        gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS))
+        gl.bindAttribLocation(pr, 0, "p"); gl.linkProgram(pr)
+        if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { onFail(); return }
+        const buf = gl.createBuffer()
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+        gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+        let alive = true
+        const load = (u: string) => new Promise<HTMLImageElement>((res, rej) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => res(im); im.onerror = rej; im.src = u })
+        Promise.all(urls.map(load)).then((ims) => {
+            if (!alive) return
+            gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE)
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
+            ims.forEach((im, i) => {
+                const t = gl.createTexture()
+                gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t)
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im)
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+                if (i === 0) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR) }
+                else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+            })
+            gl.useProgram(pr)
+            ;["uPhoto", "uMask", "uShade"].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(pr, n), i))
+            const M: [string, number[]][] = [["uHTop", H_TOP], ["uHFall", H_FALL], ["uHBack", H_BACK], ["uHFront", H_FRONT], ["uHUp", H_UP], ["uHTall", H_TALL]]
+            M.forEach(([n, m]) => gl.uniformMatrix3fv(gl.getUniformLocation(pr, n), false, m))
+            st.current = { gl, pr }
+            setReady(true)
+        }).catch(() => alive && onFail())
+        return () => { alive = false }
+    }, [urls.join("|")])
+    useEffect(() => {
+        const s = st.current, el = cv.current
+        if (!s || !ready || !el) return
+        // soft crossfade from the previous frame
+        const g = ghost.current
+        if (g && el.width) {
+            g.width = el.width; g.height = el.height
+            const x = g.getContext("2d")
+            if (x) {
+                x.drawImage(el, 0, 0)
+                g.style.transition = "none"; g.style.opacity = "1"
+                requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transition = "opacity .6s cubic-bezier(.22,1,.36,1)"; g.style.opacity = "0" }))
+            }
+        }
+        const { gl, pr } = s
+        gl.viewport(0, 0, el.width, el.height)
+        gl.useProgram(pr)
+        const U = (n: string) => gl.getUniformLocation(pr, n)
+        const set = (k: string, it: Item) => {
+            const [m, a, b] = finishOf(it)
+            gl.uniform1i(U(`u${k}Mat`), m); gl.uniform3fv(U(`u${k}A`), hexLin(a)); gl.uniform3fv(U(`u${k}B`), hexLin(b))
+        }
+        gl.uniform3fv(U("uKeep"), [0, 0, 0]); gl.uniform1f(U("uKeepUp"), 0)
+        set("Door", c.base); set("Up", c.upper); set("Tall", c.tall)
+        const sn = stoneOf(c.top)
+        gl.uniform1i(U("uStoneType"), sn.type)
+        gl.uniform3fv(U("uSB"), hexLin(sn.base)); gl.uniform3fv(U("uSV"), hexLin(sn.vein)); gl.uniform3fv(U("uSA"), hexLin(sn.accent))
+        gl.uniform3fv(U("uSP"), [sn.amt, sn.scale, sn.polish])
+        gl.uniform1f(U("uMix"), 1); gl.uniform4f(U("uView"), 0, 0, 1, 1); gl.uniform1f(U("uZoom"), 1)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    }, [ready, c, size])
+    return (
+        <div style={{ position: "relative", width: "100%", aspectRatio: `${IMG_W} / ${IMG_H}`, background: "#E7E5E1" }}>
+            <canvas ref={cv} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", opacity: ready ? 1 : 0, transition: "opacity .5s" }} />
+            <canvas ref={ghost} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", opacity: 0, pointerEvents: "none" }} />
+            <svg viewBox={`0 0 ${IMG_W} ${IMG_H}`} preserveAspectRatio="none" style={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}>
+                {REGIONS.map((g, i) => (
+                    <polygon key={i} points={g.pts.map((p) => p.join(",")).join(" ")} onClick={() => onPick(g.r)} className="ch-reg"
+                        fill={active === g.r ? "rgba(255,255,255,0.10)" : "rgba(255,255,255,0)"} stroke={active === g.r ? "#fff" : "none"} strokeWidth={4} strokeDasharray={active === g.r ? "14 10" : undefined}
+                        style={{ cursor: "pointer", transition: "fill .2s" }} />
+                ))}
+            </svg>
+            <style>{`.ch-reg:hover{fill:rgba(255,255,255,0.08)}`}</style>
+            {!ready && <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: "#888" }}>주방 사진을 불러오는 중…</div>}
+        </div>
     )
 }
 
@@ -461,6 +1024,8 @@ export default function ColorHarmony(props) {
     const [active, setActive] = useState<Role | null>(null)
     const [custom, setCustom] = useState("#7A5C45")
     const [applied, setApplied] = useState(false)
+    const [glFail, setGlFail] = useState(false)
+    const photoUrls = useMemo(() => [props.photo?.src || props.photo || PHOTO_URLS[0], props.mask?.src || props.mask || PHOTO_URLS[1], props.shade?.src || props.shade || PHOTO_URLS[2]], [props.photo, props.mask, props.shade])
     const narrow = w < 900
     const phone = w < 560
 
@@ -475,7 +1040,7 @@ export default function ColorHarmony(props) {
 
     const combo = useMemo(() => recommend(base, baseRole, scheme, over), [base, baseRole, scheme, over])
     const score = useMemo(() => disp(total(combo)), [combo])
-    const md = useMemo(() => mood(combo), [combo])
+    const md = useMemo(() => summary(combo), [combo])
     const alts = useMemo(() => (active ? alternatives(combo, active, base) : []), [active, combo, base])
     const pairs = useMemo(() => {
         const list: [Role, Role][] = [[baseRole, baseRole === "top" ? "base" : "top"], [baseRole === "upper" ? "base" : "upper", baseRole === "upper" ? "upper" : baseRole], ["tall", baseRole === "tall" ? "base" : baseRole], ["upper", "wall"]]
@@ -487,6 +1052,7 @@ export default function ColorHarmony(props) {
             seen.add(k)
             return true
         }).map(([a, b]) => ({ a, b, p: pair(combo[a], combo[b]) }))
+          .filter((x, i, arr) => x.p.rel !== "same" || x.a === "top" || x.b === "top" || arr.findIndex((y) => y.p.rel === "same" && y.a !== "top" && y.b !== "top") === i)
     }, [combo, baseRole])
     const examples = useMemo(() => {
         const roles: [Role, number][] = [["base", 1], ["upper", 0.8], ["tall", 0.7], ["top", 0.9]]
@@ -496,13 +1062,6 @@ export default function ColorHarmony(props) {
             .sort((a, b) => b.v - a.v)
             .filter((x, i, arr) => arr.findIndex((y) => y.s.model === x.s.model) === i)
             .slice(0, 3)
-    }, [combo])
-    const support = useMemo(() => {
-        const A = memb(combo.base.hex, combo.base.lab)
-        const others = (["upper", "tall", "top"] as Role[]).map((r) => memb(combo[r].hex, combo[r].lab))
-        let n = 0
-        for (let k = 0; k < N; k++) if (A.b1[k] > 0.35 && others.some((o) => o.b1[k] > 0.35 && o.i1[k] !== A.i1[k])) n++
-        return n
     }, [combo])
 
     const pickBase = (it: Item) => { setBase(it); setOver({}); setActive(null); setApplied(false); if (it.kind === "top") setBaseRole("top") ; else if (baseRole === "top") setBaseRole("base") }
@@ -594,7 +1153,15 @@ export default function ColorHarmony(props) {
     const stage = (
         <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
             <div style={{ position: "relative", borderRadius: 4, overflow: "hidden", background: "#EEE" }}>
-                <Mockup c={combo} active={active} onPick={(r) => setActive((a) => (a === r ? null : r))} />
+                {glFail
+                    ? <Mockup c={combo} active={active} onPick={(r) => setActive((a) => (a === r ? null : r))} />
+                    : <PhotoKitchen c={combo} active={active} urls={photoUrls} onFail={() => setGlFail(true)} onPick={(r) => setActive((a) => (a === r ? null : r))} />}
+                {!glFail && (
+                    <button onClick={() => setActive((a) => (a === "wall" ? null : "wall"))} style={{ position: "absolute", right: phone ? 10 : 16, bottom: phone ? 10 : 14, display: "flex", alignItems: "center", gap: 8, border: "none", cursor: "pointer", fontFamily: FONT, background: "rgba(255,255,255,0.86)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", borderRadius: 999, padding: "5px 12px 5px 5px", fontSize: 12, color: "#333" }}>
+                        <span style={{ width: 20, height: 20, borderRadius: 999, background: combo.wall.hex, boxShadow: "inset 0 0 0 1px rgba(0,0,0,0.12)" }} />
+                        추천 벽 · {combo.wall.name}
+                    </button>
+                )}
                 <div style={{ position: "absolute", left: phone ? 10 : 16, top: phone ? 10 : 14, display: "flex", alignItems: "center", gap: 10, background: "rgba(255,255,255,0.86)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)", borderRadius: 999, padding: phone ? "4px 12px 4px 4px" : "6px 16px 6px 6px" }}>
                     <Ring v={score} size={phone ? 40 : 52} />
                     <div>
@@ -642,18 +1209,16 @@ export default function ColorHarmony(props) {
                     </div>
                 </div>
             )}
-            {!active && <div style={{ fontSize: 12, color: "#999" }}>그림이나 카드를 누르면 그 자리의 다른 추천 색과 점수를 비교할 수 있어요.</div>}
+            {!active && <div style={{ fontSize: 13, color: "#999" }}>사진 속 가구나 아래 카드를 누르면 그 자리에 쓸 수 있는 다른 색을 비교할 수 있어요.</div>}
         </div>
     )
 
     const why = (
         <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1.1fr 1fr", gap: narrow ? 32 : 56, marginTop: narrow ? 40 : 56, paddingTop: narrow ? 32 : 44, borderTop: "1px solid rgba(0,0,0,0.1)" }}>
             <div>
-                <div style={{ ...lab11, marginBottom: 14 }}>왜 어울릴까요</div>
-                <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-                    {md.tags.map((t) => <span key={t} style={{ fontSize: 13, padding: "6px 12px", borderRadius: 999, background: "#F2F1EF", color: "#333" }}>{t}</span>)}
-                </div>
-                <p style={{ fontSize: phone ? 16 : 18, lineHeight: 1.6, margin: "0 0 24px", color: "#111", letterSpacing: "-0.01em" }}>{md.line}</p>
+                <div style={{ ...lab11, marginBottom: 14 }}>디자이너 코멘트</div>
+                <div style={{ fontSize: phone ? 20 : 24, fontWeight: 500, letterSpacing: "-0.02em", marginBottom: 10 }}>{md.title}</div>
+                <p style={{ fontSize: phone ? 15 : 16, lineHeight: 1.75, margin: "0 0 24px", color: "#333", wordBreak: "keep-all" }}>{md.text}</p>
                 <div style={{ display: "flex", flexDirection: "column" }}>
                     {pairs.map(({ a, b, p }) => (
                         <div key={a + b} style={{ display: "flex", gap: 14, padding: "16px 0", borderTop: "1px solid rgba(0,0,0,0.07)" }}>
@@ -663,28 +1228,22 @@ export default function ColorHarmony(props) {
                             </span>
                             <div style={{ flex: 1, minWidth: 0 }}>
                                 <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
-                                    <span style={{ fontSize: 14, fontWeight: 600 }}>{ROLE_T[a]} × {ROLE_T[b]}</span>
+                                    <span style={{ fontSize: 14, fontWeight: 600 }}>{ROLE_T[a]} · {ROLE_T[b]}</span>
                                     <span style={{ fontSize: 13, fontVariantNumeric: "tabular-nums", color: "#111" }}>{disp(p.score)}점</span>
                                 </div>
                                 <div style={{ height: 3, background: "rgba(0,0,0,0.07)", borderRadius: 2, margin: "8px 0 10px" }}>
                                     <div style={{ height: 3, width: `${disp(p.score)}%`, background: "#111", borderRadius: 2, transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
                                 </div>
-                                <div style={{ fontSize: 14, lineHeight: 1.65, color: "#444" }}>{feel(p.rel, combo[a], combo[b])}</div>
-                                <div style={{ fontSize: 13, color: "#999", marginTop: 6 }}>
-                                    색채 이론 {disp(p.th)}점
-                                    {p.stat.n >= 3
-                                        ? ` · STOSA 공식 사진 ${p.stat.n}장에서 함께 등장${p.stat.lift > 1.15 ? ` · 우연보다 ${p.stat.lift.toFixed(1)}배 자주` : ""}`
-                                        : " · 공식 사진 속 사례가 적어 이론 점수 위주로 계산"}
-                                </div>
+                                <div style={{ fontSize: 15, lineHeight: 1.7, color: "#444", wordBreak: "keep-all" }}>{note(a, b, combo[a], combo[b], p.rel)}</div>
                             </div>
                         </div>
                     ))}
                 </div>
             </div>
             <div>
-                <div style={{ ...lab11, marginBottom: 14 }}>실제 STOSA 주방에서</div>
+                <div style={{ ...lab11, marginBottom: 14 }}>비슷한 실제 주방</div>
                 <p style={{ fontSize: 14, lineHeight: 1.65, color: "#555", margin: "0 0 16px" }}>
-                    STOSA 공식 주방 사진 {N}장의 색 구성을 분석했습니다. 이 조합과 가까운 색이 함께 쓰인 사진은 {support}장입니다. 그중 가장 닮은 장면을 골랐어요.
+                    이 조합과 색 구성이 가장 비슷한 STOSA 실제 주방입니다. 눌러서 모델을 자세히 볼 수 있어요.
                 </p>
                 <div style={{ display: "grid", gridTemplateColumns: phone ? "1fr 1fr" : "1fr 1fr", gap: 8 }}>
                     {examples.map(({ s }, i) => (
@@ -712,7 +1271,7 @@ export default function ColorHarmony(props) {
                     <h2 style={{ fontSize: phone ? 26 : narrow ? 34 : 42, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1.15, margin: 0 }}>{title}</h2>
                 </div>
                 <p style={{ fontSize: 15, lineHeight: 1.7, color: "#555", margin: 0, maxWidth: 440 }}>
-                    한 가지 색을 고르면 STOSA 공식 주방 사진 {N}장과 공식 마감 {OFFICIAL.length}종을 분석한 데이터, 그리고 색채 이론으로 나머지 자리의 색을 추천하고 이유를 설명합니다.
+                    마음에 드는 색 하나를 고르면 하부장·상부장·키큰장·상판·벽에 어울리는 색을 실제 주방 사진 위에 맞춰 보여드립니다. STOSA 공식 마감 {OFFICIAL.length}종과 시공 사진 {N}장을 바탕으로 했습니다.
                 </p>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "minmax(300px, 380px) 1fr", gap: narrow ? 32 : 48, alignItems: "start" }}>
@@ -728,4 +1287,7 @@ addPropertyControls(ColorHarmony, {
     eyebrow: { type: ControlType.String, title: "Eyebrow", defaultValue: "COLOR HARMONY" },
     title: { type: ControlType.String, title: "Title", defaultValue: "어울리는 색, 데이터로 고르다" },
     accent: { type: ControlType.Color, title: "Accent", defaultValue: "#111111" },
+    photo: { type: ControlType.Image, title: "Photo" },
+    mask: { type: ControlType.Image, title: "Mask" },
+    shade: { type: ControlType.Image, title: "Shade" },
 })
