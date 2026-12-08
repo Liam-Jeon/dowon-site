@@ -695,6 +695,7 @@ function PhotoKitchen({ c, active, onPick, urls, onFail }: { c: Combo; active: R
             ;["uPhoto", "uMask", "uShade"].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(pr, n), i))
             const M: [string, number[]][] = [["uHTop", H_TOP], ["uHFall", H_FALL], ["uHBack", H_BACK], ["uHFront", H_FRONT], ["uHUp", H_UP], ["uHTall", H_TALL]]
             M.forEach(([n, m]) => gl.uniformMatrix3fv(gl.getUniformLocation(pr, n), false, m))
+            gl.uniform3fv(gl.getUniformLocation(pr, "uEnvTop"), ENV_TOP); gl.uniform3fv(gl.getUniformLocation(pr, "uEnvBot"), ENV_BOT)
             st.current = { gl, pr }
             setReady(true)
         }).catch(() => alive && onFail())

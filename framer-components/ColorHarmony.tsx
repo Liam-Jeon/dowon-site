@@ -673,7 +673,7 @@ uniform sampler2D uPhoto, uMask, uShade;
 uniform int uDoorMat, uTallMat, uUpMat; uniform vec3 uDoorA, uDoorB, uTallA, uTallB, uUpA, uUpB; uniform float uKeepUp;
 uniform int uStoneType; uniform vec3 uSB, uSV, uSA; uniform vec3 uSP; // amt, scale, polish
 uniform mat3 uHTop, uHFall, uHBack, uHFront, uHUp, uHTall; uniform vec4 uView; uniform float uZoom;
-uniform float uMix; uniform vec3 uKeep;
+uniform float uMix; uniform vec3 uKeep; uniform vec3 uEnvTop, uEnvBot;
 const vec2 RES = vec2(${IMG_W}.0, ${IMG_H}.0);
 const vec3 LW = vec3(0.2126,0.7152,0.0722);
 vec3 toLin(vec3 c){ return mix(c/12.92, pow((c+0.055)/1.055, vec3(2.4)), step(0.04045,c)); }
@@ -733,40 +733,66 @@ vec3 stone(vec2 p){
   return col;
 }
 
-// procedural flute (vertical half-round grooves), resolution independent and anti-aliased
+// fade a procedural detail out as it approaches the pixel size (prevents shimmer, keeps it crisp when zoomed)
+float aa(float f){ return 1.0 - smoothstep(0.35, 0.9, f); }
+
+// fluted: half-round ribs lit from the window (left) and the skylight, with occlusion in the grooves
 float flute(float u, float pitch){
   float x = u/pitch; float s = fract(x);
   float w = fwidth(x);
-  float prof = 0.78 + 0.22*pow(sin(3.14159*s), 0.7) + 0.07*(s-0.5);
-  float edge = 1.0 - 0.32*exp(-s*16.0) - 0.12*exp(-(1.0-s)*22.0);
-  return mix(prof*edge, 0.9, smoothstep(0.3, 0.85, w));
-}
-vec3 wood(vec2 px, vec3 a, vec3 b){
-  float n = fbm(vec2(px.x*0.012, px.y*0.0018));
-  float r = sin(px.x*0.11 + n*10.0);
-  float fine = fbm(vec2(px.x*0.55, px.y*0.012));
-  float t = clamp(0.45 + 0.28*r + (fine-0.5)*0.55 + (fbm(px*0.004)-0.5)*0.4, 0., 1.);
-  return mix(b, a, t);
+  float th = (s-0.5)*3.14159;
+  vec3 n = vec3(sin(th), 0.0, cos(th));
+  float dif = max(dot(n, normalize(vec3(-0.55, 0.0, 0.84))), 0.0);
+  float sky = 0.5 + 0.5*n.z;
+  float occ = 1.0 - 0.38*exp(-min(s, 1.0-s)*26.0);
+  float prof = (0.42 + 0.46*dif + 0.18*sky)*occ;
+  return mix(prof/0.86, 1.0, smoothstep(0.25, 0.8, w));
 }
 
-// t = 0 at the top of the panel, 1 at the bottom
-vec3 finish(int mat, vec3 A, vec3 B, vec2 px, float E, float detail, float gap, float fu, vec3 env, float t){
+// wood veneer in panel metres: irregular streaky grain from stretched multi-scale noise (as sliced veneer
+// reads at room distance), occasional dark grain lines, fine pores; each door is its own leaf
+vec3 wood(vec2 m, vec3 a, vec3 b){
+  float leaf = floor(m.x/0.6);
+  vec2 q = vec2(m.x + leaf*0.173, m.y + leaf*1.37);
+  float bend = fbm(vec2(q.x*0.9, q.y*0.18) + leaf*3.3)*0.35;
+  float x = q.x + bend*0.12;
+  float g1 = fbm(vec2(x*16.0, q.y*0.32));
+  float mx = x*64.0 + g1*5.0;
+  float g2 = (vn(vec2(mx, q.y*1.1)) - 0.5) * aa(fwidth(mx));
+  float fx = x*240.0 + g1*14.0;
+  float g3 = (vn(vec2(fx, q.y*3.5)) - 0.5) * aa(fwidth(fx));
+  float lx = x*38.0 + g1*7.0;
+  float ln = smoothstep(0.74, 0.86, vn(vec2(lx, q.y*0.45))) * aa(fwidth(lx)*3.0);
+  float px2 = x*700.0;
+  float pores = (vn(vec2(px2, q.y*40.0)) - 0.5) * aa(fwidth(px2));
+  float t = clamp(0.56 + (g1-0.5)*1.05 + g2*0.42 + g3*0.22 + pores*0.10 - ln*0.22, 0.0, 1.0);
+  return mix(b, a, t) * (0.97 + 0.05*fbm(vec2(q.x*0.8, q.y*0.2) + leaf*7.0));
+}
+
+// t = 0 at the top of the panel, 1 at the bottom; m = position on the panel in metres
+vec3 finish(int mat, vec3 A, vec3 B, vec2 m, float E, float gap, vec3 env, float t){
   vec3 alb = A; float d = gap;
-  if(mat==0){ d = gap*flute(fu, 0.0105); }
-  else if(mat==4){ alb = wood(px, A, B); }
+  if(mat==0){ d = gap*flute(m.x, 0.0105); }
+  else if(mat==4){ alb = wood(m, A, B); }
+  else if(mat==1 || mat==3){ float f = fwidth(m.x*420.0); alb *= 1.0 + (vn(m*420.0)-0.5)*0.025*aa(f); }
   vec3 c = alb*E*d;
   if(mat==1){ c += env*0.012; }
   else if(mat==3){ c *= 0.985; }
-  else if(mat==4){ c += env*0.015; }
+  else if(mat==4){ c += env*0.018; }
   else if(mat==2 || mat==5){
-    // lacquer / glass: deeper diffuse, soft room reflection, a sky sheen that fades down the panel
-    float k = (mat==5 ? 1.0 : 0.75) * (1.0 - 0.75*clamp(lum(alb)*1.4, 0., 1.));
-    c *= mix(1.0, 0.86, k);
-    float fres = mix(0.025, 0.06, k);
-    c += env*fres*gap;
-    float sheen = pow(1.0-clamp(t,0.,1.), 4.0)*0.06*k;
-    float streak = smoothstep(0.93, 1.0, sin(px.x*0.0105 + px.y*0.0042 + 0.7))*0.05*k;
-    c += vec3(sheen + streak)*smoothstep(0.4, 0.9, gap);
+    // lacquer / glass: the room mirrored in the panel (ceiling at the top, floor at the bottom),
+    // soft window reflections as vertical bands, Fresnel-weighted so pale colours stay pale
+    float dark = 1.0 - 0.8*clamp(lum(alb)*1.5, 0., 1.);
+    float k = (mat==5 ? 1.0 : 0.78) * dark;
+    c *= mix(1.0, 0.84, k);
+    vec3 room = mix(uEnvTop, uEnvBot, smoothstep(0.15, 0.95, t));
+    room = mix(room, env, 0.45);
+    float ph = fract(m.x*0.55 + 0.12);
+    float band = smoothstep(0.0, 0.1, ph) * (1.0 - smoothstep(0.12, 0.34, ph));
+    float win = band * (0.55 + 0.45*(1.0 - t));
+    float fres = mix(0.035, 0.09, k);
+    c += (room*fres + vec3(win)*0.11*k) * smoothstep(0.4, 0.9, gap);
+    c += vec3(pow(1.0-clamp(t,0.,1.), 6.0)*0.05*k) * smoothstep(0.4, 0.9, gap);
   }
   return c;
 }
@@ -790,16 +816,16 @@ void main(){
     if(upper) t = (px.y-278.)/233.;
     else if(px.x > 1015.) t = (px.y-690.)/210.;
     else { float y0 = 703. + (px.x-145.)*0.0734; float y1 = 985. + (px.x-145.)*0.2826; t = (px.y-y0)/(y1-y0); }
-    float fu = upper ? hom(uHUp, px).x : (px.x > 1015. ? px.x*0.0042 : hom(uHFront, px).x);
-    vec3 v = upper ? finish(uUpMat, uUpA, uUpB, px, base/0.72, det, gap, fu, refl, t)
-                   : finish(uDoorMat, uDoorA, uDoorB, px, base/0.72, det, gap, fu, refl, t);
+    vec2 pm = upper ? hom(uHUp, px) : (px.x > 1015. ? px*0.0042 : hom(uHFront, px));
+    vec3 v = upper ? finish(uUpMat, uUpA, uUpB, pm, base/0.72, gap, refl, t)
+                   : finish(uDoorMat, uDoorA, uDoorB, pm, base/0.72, gap, refl, t);
     c = mix(c, v, m.r);
   }
   if(m.g>0.003 && uKeep.y<0.5){
     float base = max(sh.g*0.2134, 1e-3); float det = L/base;
     float gap = mix(det, 1.0, smoothstep(0.55, 0.85, det));
     float t = (px.y-280.)/660.;
-    vec3 v = finish(uTallMat, uTallA, uTallB, px, base/0.25, det, gap, hom(uHTall, px).x, refl, t);
+    vec3 v = finish(uTallMat, uTallA, uTallB, hom(uHTall, px), base/0.25, gap, refl, t);
     c = mix(c, v, m.g);
   }
   if(m.b>0.003 && uKeep.z<0.5){
@@ -855,6 +881,10 @@ const H_FRONT = homography([[145, 703], [690, 743], [690, 1139], [145, 985]], [[
 const H_UP = homography([[432, 278], [1036, 317], [1036, 511], [432, 506]], [[0, 0], [2.4, 0], [2.4, 0.72], [0, 0.72]])
 const H_TALL = homography([[1092, 309], [1521, 252], [1521, 978], [1092, 901]], [[0, 0], [1.8, 0], [1.8, 2.4], [0, 2.4]])
 const H_BACK = homography([[137, 506], [1036, 511], [1036, 686], [137, 684]], [[0, 0], [3.3, 0], [3.3, 0.62], [0, 0.62]])
+
+// what a glossy door "sees" in this room: the bright ceiling/skylight above, the grey floor below
+const ENV_TOP = hexLin("#DCD9D4")
+const ENV_BOT = hexLin("#55524F")
 
 
 const PHOTO_URLS = [
@@ -942,6 +972,7 @@ function PhotoKitchen({ c, active, onPick, urls, onFail }: { c: Combo; active: R
             ;["uPhoto", "uMask", "uShade"].forEach((n, i) => gl.uniform1i(gl.getUniformLocation(pr, n), i))
             const M: [string, number[]][] = [["uHTop", H_TOP], ["uHFall", H_FALL], ["uHBack", H_BACK], ["uHFront", H_FRONT], ["uHUp", H_UP], ["uHTall", H_TALL]]
             M.forEach(([n, m]) => gl.uniformMatrix3fv(gl.getUniformLocation(pr, n), false, m))
+            gl.uniform3fv(gl.getUniformLocation(pr, "uEnvTop"), ENV_TOP); gl.uniform3fv(gl.getUniformLocation(pr, "uEnvBot"), ENV_BOT)
             st.current = { gl, pr }
             setReady(true)
         }).catch(() => alive && onFail())
