@@ -22,7 +22,7 @@ const FONT = `"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFo
 // official: [name, hex, models, type(0 lacquer, 1 wood, 2 ceramic/HPL)]
 // scenes:   [model, framer image id, "L,a,b,weight%;..."]
 const DATA: { official: [string, string, string, number][]; scenes: [string, string, string][] } = /*DATA*/ null as any /*END*/
-// configurator catalog (for "apply to studio"): doors [mat, sw, hex], stones [g, i, hex, name]
+// configurator catalog: doors [mat, sw, hex], stones [g, i, hex, name]
 const KC: { doors: [number, number, string][]; stones: [number, number, string, string][] } = /*KC*/ null as any /*END*/
 
 const MODEL_SLUG: Record<string, string> = {
@@ -285,63 +285,6 @@ function alternatives(combo: Combo, role: Role, base: Item): { it: Item; s: numb
 const hasBatchim = (w: string) => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0 }
 const iga = (w: string) => w + (hasBatchim(w) ? "이" : "가")
 const wagwa = (w: string) => w + (hasBatchim(w) ? "과" : "와")
-const eul = (w: string) => w + (hasBatchim(w) ? "을" : "를")
-const lightOf = (it: Item) => it.lab[0]
-// one concrete, practical sentence per pair, written the way a kitchen designer would say it
-function note(ra: Role, rb: Role, A: Item, B: Item, rel: Rel): string {
-    const ta = ROLE_T[ra], tb = ROLE_T[rb]
-    const dL = lightOf(A) - lightOf(B)
-    const roles = [ra, rb].sort().join("|")
-    if (rel === "same") {
-        if (roles.includes("top")) return `${tb === "상판" ? ta : tb}과 상판을 같은 톤으로 맞춰 경계 없이 한 덩어리처럼 보입니다. 미니멀하지만 밋밋하지 않도록 손잡이나 조명으로 포인트를 주세요.`
-        return `${wagwa(ta)} ${eul(tb)} 같은 색(${A.name})으로 맞췄습니다. 가구 라인이 하나로 이어져 공간이 정돈돼 보입니다.`
-    }
-    if (rel === "muddy") return `${wagwa(ta)} ${tb} 색이 비슷하지만 같지는 않아서, 시공 후 의도치 않은 차이처럼 보일 수 있어요. 같은 색으로 맞추거나 차이를 더 두는 걸 권합니다.`
-    if (rel === "clash") return `${A.name}, ${B.name} 모두 색감이 강해 서로 부딪힙니다. 한쪽을 그레이나 우드로 바꾸면 훨씬 안정됩니다.`
-    if (roles === "base|top" || roles === "top|upper" || roles === "tall|top") {
-        const top = ra === "top" ? A : B, door = ra === "top" ? B : A
-        const diff = lightOf(top) - lightOf(door)
-        if (diff > 25) return `상판(${top.name})이 도어보다 밝아 작업대 라인이 또렷하게 드러나고 주방이 환해 보입니다. 밝은 상판은 커피·와인 얼룩만 바로 닦아 주면 됩니다.`
-        if (diff < -25) return `상판(${top.name})이 도어보다 어두워 아래쪽에 무게가 잡힙니다. 생활 얼룩은 덜 보이지만, 물 자국은 비교적 잘 보이는 편이에요.`
-        return `상판과 도어의 밝기가 비슷해 경계가 부드럽게 이어집니다. 차분하고 통일감 있는 연출이에요.`
-    }
-    if (roles === "base|upper") {
-        const up = ra === "upper" ? A : B, lo = ra === "upper" ? B : A
-        const d = lightOf(up) - lightOf(lo)
-        if (d > 12) return `상부장을 하부장보다 밝게 두어 눈높이의 부피감이 줄고, 주방이 넓고 가벼워 보입니다. 가장 실패가 적은 배치예요.`
-        if (d < -12) return `상부장이 하부장보다 어두워 시선이 위로 모입니다. 층고가 높거나 상부장이 짧은 주방에 잘 어울립니다.`
-        return `상·하부장의 밝기가 비슷해 벽 전체가 하나의 면처럼 보입니다.`
-    }
-    if (roles === "tall|upper" || roles === "base|tall") {
-        const other = ra === "tall" ? B : A
-        return Math.abs(dL) > 15
-            ? `키큰장을 ${ROLE_T[ra === "tall" ? rb : ra]}과 다른 색으로 두어 수납 벽이 하나의 큰 가구처럼 독립적으로 보입니다.`
-            : `키큰장과 ${ROLE_T[ra === "tall" ? rb : ra]}의 톤이 비슷해 가전과 수납이 벽 속에 묻히듯 깔끔하게 정리됩니다.`
-    }
-    if (roles.includes("wall")) {
-        const wall = ra === "wall" ? A : B, cab = ra === "wall" ? B : A
-        const d = lightOf(wall) - lightOf(cab)
-        if (d > 15) return `벽(${wall.name})이 상부장보다 밝아 수납장 윤곽이 또렷하게 살아납니다.`
-        if (d < -15) return `벽이 상부장보다 어두워 밝은 가구가 앞으로 도드라져 보입니다. 간접 조명을 더하면 효과가 커집니다.`
-        return `벽과 상부장 색이 비슷해 수납장이 벽에 묻혀 보입니다. 좁은 주방을 넓어 보이게 하는 방법이에요.`
-    }
-    if (rel === "wood") return `우드(${A.wood ? A.name : B.name})가 들어가 무채색 위주의 구성에 온기를 더합니다.`
-    if (rel === "accent") return `${chroma(A.lab) > chroma(B.lab) ? A.name : B.name}처럼 색감 있는 마감은 한 곳에만 쓰고 나머지를 차분하게 받쳐 주는 게 오래 봐도 질리지 않습니다.`
-    return Math.abs(dL) > 30 ? `${wagwa(ta)} ${tb}의 밝기 차이가 분명해 면이 또렷하게 나뉩니다.` : `${wagwa(ta)} ${tb}의 밝기 차이가 적당해 차분하게 어울립니다.`
-}
-// the overall idea of the kitchen, in one plain sentence
-function summary(combo: Combo): { title: string; text: string } {
-    const lo = lightOf(combo.base), up = lightOf(combo.upper), top = lightOf(combo.top)
-    const doorsSame = dE(combo.base.lab, combo.upper.lab) < 4 && dE(combo.base.lab, combo.tall.lab) < 4
-    const wood = [combo.base, combo.upper, combo.tall].some((x) => x.wood)
-    const colour = [combo.base, combo.upper, combo.tall].find((x) => chroma(x.lab) > 16 && !x.wood)
-    if (doorsSame) return { title: "도어 원 컬러", text: `모든 도어를 ${combo.base.name} 한 가지로 통일했습니다. 가구가 건축의 일부처럼 보이고, 변화는 상판(${combo.top.name})과 벽이 맡습니다.` }
-    if (up - lo > 15) return { title: "위는 밝게, 아래는 어둡게", text: `하부장(${combo.base.name})으로 무게중심을 아래에 두고 상부장(${combo.upper.name})을 밝게 띄웠습니다. 천장이 높아 보이고 오래 봐도 편안한, 가장 기본이 되는 배치입니다.` }
-    if (lo - up > 15) return { title: "밝은 하부, 어두운 상부", text: `상부장(${combo.upper.name})을 어둡게 잡아 시선을 위로 끌어올렸습니다. 개성이 분명한 구성이라 층고가 높은 공간에서 특히 좋습니다.` }
-    if (colour) return { title: "컬러 포인트", text: `${colour.name} 한 가지를 포인트로 쓰고, 나머지는 차분한 색으로 받쳤습니다.` }
-    if (wood) return { title: "우드와 무채색", text: `우드가 들어가 따뜻함을 더하고, 나머지는 무채색으로 정리했습니다.` }
-    return { title: Math.abs(top - lo) > 25 ? "상판으로 대비" : "톤온톤", text: Math.abs(top - lo) > 25 ? `도어는 비슷한 톤으로 맞추고 상판(${combo.top.name})으로 대비를 줬습니다.` : `비슷한 밝기의 색을 겹쳐 차분하고 정돈된 인상을 만듭니다.` }
-}
 // display scale: spreads the useful 60–90 band of raw scores over the meter
 const disp = (r: number) => Math.round(Math.max(0, Math.min(98, r < 60 ? r : 60 + (r - 60) * 1.45)))
 const grade = (s: number) => (s >= 88 ? "탁월한 조합" : s >= 81 ? "아주 좋은 조합" : s >= 73 ? "좋은 조합" : s >= 64 ? "무난한 조합" : "실험적인 조합")
@@ -360,26 +303,6 @@ function groupOf(o: Item): number {
 }
 const PICK = [...OFFICIAL]
 const PICK_GROUPS = GROUPS.map((_, g) => PICK.filter((o) => groupOf(o) === g).sort((a, b) => b.lab[0] - a.lab[0]))
-
-/* ---------- apply to studio ---------- */
-function nearestDoor(it: Item): string {
-    let best = "", bd = 1e9
-    for (const [m, s, hex] of KC?.doors || []) {
-        if (it.wood !== (m === 4)) continue
-        const d = dE(it.lab, hexToLab(hex))
-        if (d < bd) { bd = d; best = `${m}.${s}` }
-    }
-    return best
-}
-function nearestStone(it: Item): string {
-    if (it.id.startsWith("s")) return it.id.slice(1)
-    let best = "", bd = 1e9
-    for (const [g, i, hex] of KC?.stones || []) {
-        const d = dE(it.lab, hexToLab(hex))
-        if (d < bd) { bd = d; best = `${g}.${i}` }
-    }
-    return best
-}
 
 /* ---------- mockup: a small 3D kitchen seen from a raised three-quarter view ---------- */
 type V3 = [number, number, number]
@@ -767,7 +690,7 @@ function Ring({ v, size = 86 }: { v: number; size?: number }) {
  * @framerSupportedLayoutHeight auto
  */
 export default function ColorHarmony(props) {
-    const { title = "어울리는 색, 데이터로 고르다", eyebrow = "COLOR HARMONY", accent = "#111" } = props
+    const { title = "어울리는 색, 데이터로 고르다", eyebrow = "COLOR HARMONY", accent = "#111", showHeader = true, ctaLabel = "이 조합으로 상담 받기", ctaLink = "/#consult" } = props
     const wrap = useRef<HTMLDivElement>(null)
     const [w, setW] = useState(1200)
     const [group, setGroup] = useState(0)
@@ -777,7 +700,6 @@ export default function ColorHarmony(props) {
     const [over, setOver] = useState<Partial<Combo>>({})
     const [active, setActive] = useState<Role | null>(null)
     const [custom, setCustom] = useState("#7A5C45")
-    const [applied, setApplied] = useState(false)
     const [glFail, setGlFail] = useState(false)
     const photoUrls = useMemo(() => [props.photo?.src || props.photo || PHOTO_URLS[0], props.mask?.src || props.mask || PHOTO_URLS[1], props.shade?.src || props.shade || PHOTO_URLS[2]], [props.photo, props.mask, props.shade])
     const narrow = w < 900
@@ -794,20 +716,7 @@ export default function ColorHarmony(props) {
 
     const combo = useMemo(() => recommend(base, baseRole, scheme, over), [base, baseRole, scheme, over])
     const score = useMemo(() => disp(total(combo)), [combo])
-    const md = useMemo(() => summary(combo), [combo])
     const alts = useMemo(() => (active ? alternatives(combo, active, base) : []), [active, combo, base])
-    const pairs = useMemo(() => {
-        const list: [Role, Role][] = [[baseRole, baseRole === "top" ? "base" : "top"], [baseRole === "upper" ? "base" : "upper", baseRole === "upper" ? "upper" : baseRole], ["tall", baseRole === "tall" ? "base" : baseRole], ["upper", "wall"]]
-        const seen = new Set<string>()
-        return list.filter(([a, b]) => {
-            if (a === b) return false
-            const k = [a, b].sort().join()
-            if (seen.has(k)) return false
-            seen.add(k)
-            return true
-        }).map(([a, b]) => ({ a, b, p: pair(combo[a], combo[b]) }))
-          .filter((x, i, arr) => x.p.rel !== "same" || x.a === "top" || x.b === "top" || arr.findIndex((y) => y.p.rel === "same" && y.a !== "top" && y.b !== "top") === i)
-    }, [combo, baseRole])
     const examples = useMemo(() => {
         const roles: [Role, number][] = [["base", 1], ["upper", 0.8], ["tall", 0.7], ["top", 0.9]]
         const ms = roles.map(([r, k]) => [memb(combo[r].hex, combo[r].lab), k] as [Memb, number])
@@ -818,24 +727,31 @@ export default function ColorHarmony(props) {
             .slice(0, 3)
     }, [combo])
 
-    const pickBase = (it: Item) => { setBase(it); setOver({}); setActive(null); setApplied(false); if (it.kind === "top") setBaseRole("top") ; else if (baseRole === "top") setBaseRole("base") }
-    const pickRole = (r: Role) => { setBaseRole(r); setOver({}); setActive(null); setApplied(false) }
-    const choose = (r: Role, it: Item) => { if (r === baseRole) { setBase(it); setOver({}) } else setOver((o) => ({ ...o, [r]: it })); setApplied(false) }
+    const pickBase = (it: Item) => { setBase(it); setOver({}); setActive(null); if (it.kind === "top") setBaseRole("top") ; else if (baseRole === "top") setBaseRole("base") }
+    const pickRole = (r: Role) => { setBaseRole(r); setOver({}); setActive(null) }
+    const choose = (r: Role, it: Item) => { if (r === baseRole) { setBase(it); setOver({}) } else setOver((o) => ({ ...o, [r]: it })) }
 
-    const apply = () => {
+    // restore / remember the last combination (?ch=base.role.style), shown under "최근 디자인" in the header
+    useEffect(() => {
         if (typeof window === "undefined") return
-        const detail = {
-            d: nearestDoor(combo.base), u: nearestDoor(combo.upper), t: nearestDoor(combo.tall), s: nearestStone(combo.top),
-        }
+        const v = new URLSearchParams(window.location.search).get("ch")
+        if (!v) return
+        const [b, r, sc] = v.split(".")
+        const it = b?.startsWith("x") ? mk("custom", "선택한 색", "#" + b.slice(1).toUpperCase(), "#" + b.slice(1), "custom") : OFFICIAL.find((o) => o.id === b)
+        if (it) { setBase(it); if (it.kind === "custom") setGroup(-1); else setGroup(groupOf(it)) }
+        if (r && ROLE_T[r as Role]) setBaseRole(r as Role)
+        if (sc && SCHEMES.some((x) => x.k === sc)) setScheme(sc as Scheme)
+    }, [])
+    useEffect(() => {
+        if (typeof window === "undefined") return
+        const id = base.kind === "custom" ? "x" + base.hex.replace("#", "") : base.id
         const q = new URLSearchParams(window.location.search)
-        Object.entries(detail).forEach(([k, v]) => v && q.set(k, v))
-        window.history.replaceState(null, "", window.location.pathname + "?" + q.toString() + window.location.hash)
-        window.dispatchEvent(new CustomEvent("stosa:design", { detail }))
-        setApplied(true)
-        const el = document.querySelector(".stosa-kc") as HTMLElement | null
-        const y = el ? el.getBoundingClientRect().top + window.scrollY - 80 : 0
-        window.scrollTo({ top: Math.max(0, y), behavior: "smooth" })
-    }
+        q.set("ch", `${id}.${baseRole}.${scheme}`)
+        const url = window.location.pathname + "?" + q.toString()
+        window.history.replaceState(null, "", url + window.location.hash)
+        try { localStorage.setItem("stosa-last-design", url) } catch (e) {}
+    }, [base, baseRole, scheme])
+    const consultQuery = encodeURIComponent(ROLES.map((r) => `${ROLE_T[r.k]}: ${combo[r.k].name}`).join(" / "))
 
     const pad = phone ? 20 : narrow ? 32 : 40
     const lab11 = { fontSize: 12, letterSpacing: "0.16em", textTransform: "uppercase" as const, color: "#8A8A8A" }
@@ -964,62 +880,37 @@ export default function ColorHarmony(props) {
                 </div>
             )}
             {!active && <div style={{ fontSize: 13, color: "#999" }}>사진 속 가구나 아래 카드를 누르면 그 자리에 쓸 수 있는 다른 색을 비교할 수 있어요.</div>}
+            <div style={{ display: "flex", flexDirection: phone ? "column" : "row", alignItems: phone ? "stretch" : "center", gap: phone ? 10 : 20, marginTop: 4 }}>
+                <a href={`${ctaLink}${ctaLink.includes("?") ? "&" : "?"}combo=${consultQuery}`} style={{ flex: "0 0 auto", height: 50, padding: "0 28px", borderRadius: 999, background: accent, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 15, textDecoration: "none" }}>{ctaLabel}</a>
+                <span style={{ fontSize: 13, color: "#999", lineHeight: 1.6 }}>실제 색은 조명과 소재에 따라 달라 보일 수 있어요. 쇼룸에서 실물 샘플로 확인해 보세요.</span>
+            </div>
         </div>
     )
 
     const why = (
-        <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "1.1fr 1fr", gap: narrow ? 32 : 56, marginTop: narrow ? 40 : 56, paddingTop: narrow ? 32 : 44, borderTop: "1px solid rgba(0,0,0,0.1)" }}>
-            <div>
-                <div style={{ ...lab11, marginBottom: 14 }}>디자이너 코멘트</div>
-                <div style={{ fontSize: phone ? 20 : 24, fontWeight: 500, letterSpacing: "-0.02em", marginBottom: 10 }}>{md.title}</div>
-                <p style={{ fontSize: phone ? 15 : 16, lineHeight: 1.75, margin: "0 0 24px", color: "#333", wordBreak: "keep-all" }}>{md.text}</p>
-                <div style={{ display: "flex", flexDirection: "column" }}>
-                    {pairs.map(({ a, b, p }) => (
-                        <div key={a + b} style={{ display: "flex", gap: 14, padding: "16px 0", borderTop: "1px solid rgba(0,0,0,0.07)" }}>
-                            <span style={{ display: "flex", flex: "0 0 auto", marginTop: 2 }}>
-                                {dot(combo[a].hex, 26, combo[a].wood)}
-                                <span style={{ marginLeft: -8 }}>{dot(combo[b].hex, 26, combo[b].wood)}</span>
-                            </span>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                                <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "baseline" }}>
-                                    <span style={{ fontSize: 14, fontWeight: 600 }}>{ROLE_T[a]} · {ROLE_T[b]}</span>
-                                    <span style={{ fontSize: 13, fontVariantNumeric: "tabular-nums", color: "#111" }}>{disp(p.score)}점</span>
-                                </div>
-                                <div style={{ height: 3, background: "rgba(0,0,0,0.07)", borderRadius: 2, margin: "8px 0 10px" }}>
-                                    <div style={{ height: 3, width: `${disp(p.score)}%`, background: "#111", borderRadius: 2, transition: "width .6s cubic-bezier(.22,1,.36,1)" }} />
-                                </div>
-                                <div style={{ fontSize: 15, lineHeight: 1.7, color: "#444", wordBreak: "keep-all" }}>{note(a, b, combo[a], combo[b], p.rel)}</div>
-                            </div>
-                        </div>
-                    ))}
+        <div style={{ marginTop: narrow ? 40 : 64, paddingTop: narrow ? 32 : 48, borderTop: "1px solid rgba(0,0,0,0.1)" }}>
+            <div style={{ display: "flex", flexDirection: narrow ? "column" : "row", justifyContent: "space-between", alignItems: narrow ? "flex-start" : "flex-end", gap: 12, marginBottom: 20 }}>
+                <div>
+                    <div style={{ ...lab11, marginBottom: 10 }}>비슷한 실제 주방</div>
+                    <div style={{ fontSize: 15, lineHeight: 1.7, color: "#555" }}>이 조합과 색 구성이 가장 비슷한 STOSA 주방입니다. 눌러서 모델을 자세히 볼 수 있어요.</div>
                 </div>
             </div>
-            <div>
-                <div style={{ ...lab11, marginBottom: 14 }}>비슷한 실제 주방</div>
-                <p style={{ fontSize: 14, lineHeight: 1.65, color: "#555", margin: "0 0 16px" }}>
-                    이 조합과 색 구성이 가장 비슷한 STOSA 실제 주방입니다. 눌러서 모델을 자세히 볼 수 있어요.
-                </p>
-                <div style={{ display: "grid", gridTemplateColumns: phone ? "1fr 1fr" : "1fr 1fr", gap: 8 }}>
-                    {examples.map(({ s }, i) => (
-                        <a key={s.img} href={MODEL_SLUG[s.model] ? `/collection/${MODEL_SLUG[s.model]}` : "/collection"}
-                            style={{ gridColumn: i === 0 ? "1 / -1" : "auto", position: "relative", display: "block", aspectRatio: i === 0 ? "16 / 9" : "4 / 3", overflow: "hidden", borderRadius: 2, background: "#EEE", textDecoration: "none" }}>
-                            <img src={`https://framerusercontent.com/images/${s.img}?scale-down-to=1024`} alt={`STOSA ${s.model} 주방`} loading="lazy"
-                                style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
-                            <span style={{ position: "absolute", left: 10, bottom: 10, fontSize: 12, color: "#fff", padding: "5px 10px", borderRadius: 999, background: "rgba(0,0,0,0.38)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}>{s.model} ↗</span>
-                        </a>
-                    ))}
-                </div>
-                <button onClick={apply} style={{ marginTop: 20, width: "100%", height: 50, borderRadius: 999, border: "none", background: accent, color: "#fff", fontSize: 15, cursor: "pointer", fontFamily: FONT }}>
-                    {applied ? "디자인 스튜디오에 적용했어요 ↑" : "이 조합을 디자인 스튜디오에 적용하기 ↑"}
-                </button>
-                <div style={{ fontSize: 13, color: "#999", marginTop: 8, lineHeight: 1.6 }}>스튜디오에서는 가장 가까운 도어 마감과 상판으로 바뀝니다. 실제 색은 조명과 소재에 따라 달라 보일 수 있으니 쇼룸에서 샘플로 확인하세요.</div>
+            <div style={{ display: "grid", gridTemplateColumns: phone ? "1fr" : "repeat(3, 1fr)", gap: phone ? 8 : 12 }}>
+                {examples.map(({ s }) => (
+                    <a key={s.img} href={MODEL_SLUG[s.model] ? `/collection/${MODEL_SLUG[s.model]}` : "/collection"}
+                        style={{ position: "relative", display: "block", aspectRatio: "4 / 3", overflow: "hidden", borderRadius: 2, background: "#EEE", textDecoration: "none" }}>
+                        <img src={`https://framerusercontent.com/images/${s.img}?scale-down-to=1024`} alt={`STOSA ${s.model} 주방`} loading="lazy"
+                            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />
+                        <span style={{ position: "absolute", left: 12, bottom: 12, fontSize: 13, color: "#fff", padding: "6px 12px", borderRadius: 999, background: "rgba(0,0,0,0.38)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}>{s.model} ↗</span>
+                    </a>
+                ))}
             </div>
         </div>
     )
 
     return (
         <div ref={wrap} style={{ width: "100%", boxSizing: "border-box", padding: `${phone ? 8 : 16}px ${pad}px 0`, fontFamily: FONT, color: "#111", background: "#fff" }}>
-            <div style={{ display: "flex", flexDirection: narrow ? "column" : "row", justifyContent: "space-between", alignItems: narrow ? "flex-start" : "flex-end", gap: 16, marginBottom: narrow ? 28 : 44 }}>
+            {showHeader && <div style={{ display: "flex", flexDirection: narrow ? "column" : "row", justifyContent: "space-between", alignItems: narrow ? "flex-start" : "flex-end", gap: 16, marginBottom: narrow ? 28 : 44 }}>
                 <div>
                     <div style={{ ...lab11, marginBottom: 14 }}>{eyebrow}</div>
                     <h2 style={{ fontSize: phone ? 26 : narrow ? 34 : 42, fontWeight: 500, letterSpacing: "-0.03em", lineHeight: 1.15, margin: 0 }}>{title}</h2>
@@ -1027,7 +918,7 @@ export default function ColorHarmony(props) {
                 <p style={{ fontSize: 15, lineHeight: 1.7, color: "#555", margin: 0, maxWidth: 440 }}>
                     마음에 드는 색 하나를 고르면 하부장·상부장·키큰장·상판·벽에 어울리는 색을 실제 주방 사진 위에 맞춰 보여드립니다. STOSA 공식 마감 {OFFICIAL.length}종과 시공 사진 {N}장을 바탕으로 했습니다.
                 </p>
-            </div>
+            </div>}
             <div style={{ display: "grid", gridTemplateColumns: narrow ? "1fr" : "minmax(300px, 380px) 1fr", gap: narrow ? 32 : 48, alignItems: "start" }}>
                 {picker}
                 {stage}
@@ -1041,6 +932,9 @@ addPropertyControls(ColorHarmony, {
     eyebrow: { type: ControlType.String, title: "Eyebrow", defaultValue: "COLOR HARMONY" },
     title: { type: ControlType.String, title: "Title", defaultValue: "어울리는 색, 데이터로 고르다" },
     accent: { type: ControlType.Color, title: "Accent", defaultValue: "#111111" },
+    showHeader: { type: ControlType.Boolean, title: "Header", defaultValue: true },
+    ctaLabel: { type: ControlType.String, title: "CTA", defaultValue: "이 조합으로 상담 받기" },
+    ctaLink: { type: ControlType.Link, title: "CTA Link" },
     photo: { type: ControlType.Image, title: "Photo" },
     mask: { type: ControlType.Image, title: "Mask" },
     shade: { type: ControlType.Image, title: "Shade" },
