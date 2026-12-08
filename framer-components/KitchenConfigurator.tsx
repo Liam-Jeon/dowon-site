@@ -564,6 +564,25 @@ export default function KitchenConfigurator(props) {
         }))
         if (st) setStoneGroup(st[0])
     }, [])
+    // the Color Harmony section below can push a recommended combination into the studio
+    useEffect(() => {
+        if (typeof window === "undefined") return
+        const on = (e: any) => {
+            const q = e?.detail || {}
+            const two = (v: any) => (typeof v === "string" && /^\d+\.\d+$/.test(v) ? v.split(".").map(Number) : null)
+            const d = two(q.d), t = two(q.t), st = two(q.s), u = two(q.u)
+            apply((x) => ({
+                door: d && MATERIALS[d[0]]?.swatches[d[1]] ? { mat: d[0], sw: d[1] } : x.door,
+                up: u && MATERIALS[u[0]]?.swatches[u[1]] ? { mat: u[0], sw: u[1] } : x.up,
+                tall: t && MATERIALS[t[0]]?.swatches[t[1]] ? { mat: t[0], sw: t[1] } : x.tall,
+                stone: st && STONE_GROUPS[st[0]]?.items[st[1]] ? { g: st[0], i: st[1] } : x.stone,
+            }))
+            if (st) setStoneGroup(st[0])
+            if (d) setTarget("door")
+        }
+        window.addEventListener("stosa:design", on)
+        return () => window.removeEventListener("stosa:design", on)
+    })
     useEffect(() => {
         if (typeof window === "undefined" || onCanvas) return
         const q = new URLSearchParams(window.location.search)
