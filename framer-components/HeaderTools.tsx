@@ -29,7 +29,7 @@ const INDEX: Entry[] = [
     ["Beverly", "클래식 · 프레임 도어", "/collection/beverly", "beverly 베버리 클래식"],
     ["Bolgheri", "클래식 · 토스카나 감성", "/collection/bolgheri", "bolgheri 볼게리 클래식 원목"],
     ["Dolce Vita", "클래식 · 컬러 래커", "/collection/dolce-vita", "dolce vita 돌체비타 클래식"],
-    ["Palio", "클래식 · 현대적 전통", "/collection/palio", "palio 팔리오 클래식"],
+    ["Palio", "모던 · 전통과 모던의 균형", "/collection/palio", "palio 팔리오 클래식"],
 ].map(([t, s, h, k]) => ({ t, s, h, k, g: "모델" }))
     .concat(
         [

@@ -21,10 +21,11 @@ export default function FilmEmbed(props) {
         <div style={{ position: "relative", width: "100%", height: "100%", minHeight: 200, background: "#111", overflow: "hidden", fontFamily: FONT }}>
             {play ? (
                 <iframe
-                    src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&modestbranding=1&playsinline=1`}
+                    src={`https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1&origin=${typeof window !== "undefined" ? encodeURIComponent(window.location.origin) : ""}`}
                     title={title}
                     allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                     allowFullScreen
+                    referrerPolicy="strict-origin-when-cross-origin"
                     style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }}
                 />
             ) : (
@@ -46,6 +47,7 @@ export default function FilmEmbed(props) {
                     <style>{`.fe-img{transition:transform 1.2s cubic-bezier(.22,1,.36,1),opacity .6s}.fe-btn:hover .fe-img{transform:scale(1.03);opacity:.95}.fe-ring{transition:transform .5s cubic-bezier(.22,1,.36,1)}.fe-btn:hover .fe-ring{transform:scale(1.08)}`}</style>
                 </button>
             )}
+            <a href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noreferrer" style={{ position: "absolute", right: 20, top: 18, zIndex: 3, fontSize: 12, color: "#fff", textDecoration: "none", padding: "7px 12px", borderRadius: 999, background: "rgba(0,0,0,0.35)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }}>YouTube에서 보기 ↗</a>
         </div>
     )
 }

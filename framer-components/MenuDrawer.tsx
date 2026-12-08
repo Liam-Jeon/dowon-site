@@ -58,6 +58,53 @@ function Burger({ color }) {
     )
 }
 
+
+/*
+ * Navigation landing: new pages start at the very top; links with a #section
+ * land on that section, re-aligned a few times while images load so the view
+ * does not drift. Stops as soon as the visitor scrolls on their own.
+ */
+function installNavLanding() {
+    const w = window as any
+    if (w.__stosaNav) return
+    w.__stosaNav = true
+    let timers: any[] = []
+    let userMoved = false
+    const stopOnUser = () => (userMoved = true)
+    window.addEventListener("wheel", stopOnUser, { passive: true })
+    window.addEventListener("touchstart", stopOnUser, { passive: true })
+    window.addEventListener("keydown", (e) => { if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", " ", "Home", "End"].includes(e.key)) userMoved = true })
+    const land = (initial: boolean) => {
+        timers.forEach(clearTimeout)
+        timers = []
+        userMoved = false
+        const hash = decodeURIComponent(location.hash.slice(1))
+        const go = () => {
+            if (userMoved) return
+            if (hash) {
+                const el = document.getElementById(hash)
+                if (el) {
+                    const top = el.getBoundingClientRect().top + window.scrollY - 64
+                    if (Math.abs(window.scrollY - top) > 2) window.scrollTo({ top, behavior: "auto" })
+                }
+            } else if (!initial) {
+                window.scrollTo({ top: 0, behavior: "auto" })
+            }
+        }
+        const steps = hash ? [0, 120, 400, 900, 1600] : initial ? [] : [0, 60, 250]
+        steps.forEach((t) => timers.push(setTimeout(go, t)))
+    }
+    const push = history.pushState
+    history.pushState = function (...args: any[]) {
+        const before = location.pathname
+        const r = push.apply(this, args as any)
+        if (location.pathname !== before || location.hash) land(false)
+        return r
+    }
+    window.addEventListener("hashchange", () => land(false))
+    land(true)
+}
+
 /**
  * @framerSupportedLayoutWidth any
  * @framerSupportedLayoutHeight fixed
@@ -72,6 +119,7 @@ export default function MenuDrawer(props) {
     useFont()
 
     useEffect(() => {
+        if (!onCanvas) installNavLanding()
         setMounted(true)
         const r = () => setVw(window.innerWidth)
         r()
@@ -170,7 +218,7 @@ export default function MenuDrawer(props) {
                                 <div style={{ marginTop: 40, display: "flex", flexWrap: "wrap", gap: 24, fontSize: 12, color: "#8A8A8A" }}>
                                     <a href="/#showroom" onClick={close} style={{ color: "#8A8A8A", textDecoration: "none" }}>쇼룸 안내</a>
                                     <a href="https://www.instagram.com/stosakorea_official/" target="_blank" rel="noreferrer" style={{ color: "#8A8A8A", textDecoration: "none" }}>Instagram</a>
-                                    <a href="https://www.youtube.com/@StosaCucineKorea" target="_blank" rel="noreferrer" style={{ color: "#8A8A8A", textDecoration: "none" }}>YouTube</a>
+                                    <a href="https://www.youtube.com/user/StosaOfficialTube" target="_blank" rel="noreferrer" style={{ color: "#8A8A8A", textDecoration: "none" }}>YouTube</a>
                                     <a href="https://www.stosacucine.com/en/" target="_blank" rel="noreferrer" style={{ color: "#8A8A8A", textDecoration: "none" }}>Stosa Cucine Italy</a>
                                 </div>
                             </motion.div>
