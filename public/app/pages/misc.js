@@ -98,7 +98,7 @@ export function SyncPage({ siteId }) {
   const s = useSync();
   const [tick, setTick] = useState(0);
   const q = useAsync(async () => {
-    const [out, photos, info] = await Promise.all([listOutbox(), idb.all('photos'), storageInfo()]);
+    const [out, photos, info] = await Promise.all([listOutbox(), idb.scanMeta('photos'), storageInfo()]);
     return { out, photos, info };
   }, [tick, s.pending, s.rejected]);
   const [busy, run] = useBusy();

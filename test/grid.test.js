@@ -29,3 +29,30 @@ test('골구도: 동·라인·층 → 세대, 칸 글자 = 옵션, P·색칠된 
   assert.equal(r.grid.skipped_mark, 1);
   assert.equal(r.grid.skipped_color, 1);
 });
+
+test('표준 양식: 틀린 칸을 줄·칸으로 짚고, 맞으면 세대·물량을 돌려줌', async () => {
+  const { checkTemplate } = await import('../server/unittemplate.js');
+  const procs = [{ id: 'p1', name: '설치' }];
+  const make = async (rows, qrows) => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('세대 구성');
+    ws.addRow(['동', '호수', '타입', '구조옵션', '색상', '공구', '부가옵션', '상태']);
+    rows.forEach((r) => ws.addRow(r));
+    if (qrows) { const q = wb.addWorksheet('물량'); q.addRow(['동', '호수', '타입', '설치(m2)']); qrows.forEach((r) => q.addRow(r)); }
+    return Buffer.from(await wb.xlsx.writeBuffer());
+  };
+  let r = await checkTemplate(await make([['101동', 1503, '84A', '', '', '1공구', '', '사용'], [101, '1504호', '84B', '확장', '', '', '', '제외']], [[101, 1503, '', 12.5]]), procs);
+  assert.equal(r.error_count, 0, JSON.stringify(r.errors));
+  assert.deepEqual(r.units.map((u) => `${u.dong}-${u.ho}`), ['101-1503', '101-1504']);
+  assert.equal(r.units[1].excluded, true);
+  assert.deepEqual(r.qty, [{ dong: '101', ho: '1503', process_id: 'p1', qty: 12.5 }]);
+  r = await checkTemplate(await make([['', 1503], [101, 'abc'], [101, 1503, '', '', '', '', '', '보류'], [101, 1503], [101, 1503]], [[101, 9999, '', 'x']]), procs);
+  const whys = r.errors.map((e) => `${e.sheet}:${e.row}:${e.why}`);
+  assert.ok(whys.some((w) => w.startsWith('세대 구성:2:동이 비어')), whys.join('\n'));
+  assert.ok(whys.some((w) => w.startsWith('세대 구성:3:호수는')));
+  assert.ok(whys.some((w) => w.startsWith('세대 구성:4:상태는')));
+  assert.ok(whys.some((w) => w.startsWith('세대 구성:5:같은 세대')));
+  assert.ok(whys.some((w) => w.startsWith('물량:2:세대 구성에 없는')));
+  r = await checkTemplate(Buffer.from('아무거나'), procs);
+  assert.equal(r.error_count, 1);
+});

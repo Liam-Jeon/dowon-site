@@ -16,6 +16,7 @@ import * as Q from './queries.js';
 import * as X from './exports.js';
 import { integrityCheck } from './backup.js';
 import * as OT from './optiontable.js';
+import * as UT from './unittemplate.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -539,7 +540,7 @@ export function createApp({ db, store, backup, config = {} }) {
 
   app.get('/api/sites/:siteId/units.xlsx', wrap(async (req, res) => {
     const { site } = siteCtx(req, ['master']);
-    await sendWorkbook(res, await X.unitsWorkbook(db, site), `${site.name}_세대구성_물량.xlsx`);
+    await sendWorkbook(res, await UT.templateWorkbook(db, site), `${site.name}_세대구성_표준양식.xlsx`);
   }));
 
   app.get('/api/sites/:siteId/album.zip', wrap((req, res) => {
@@ -868,51 +869,31 @@ export function createApp({ db, store, backup, config = {} }) {
     res.json({ ok: true });
   }));
 
+  // 표준 양식으로 넣기: ?dry=1 이면 검사만. 틀린 칸이 하나라도 있으면 아무것도 넣지 않는다.
   app.post('/api/sites/:siteId/units/import', express.raw({ type: () => true, limit: '20mb' }), wrap(async (req, res) => {
     const { site } = siteCtx(req, ['master']);
-    const { header, rows, workbook } = await X.readSheetRows(req.body, '세대 구성');
-    const col = (name) => header.findIndex((h) => h.replace(/\s/g, '').startsWith(name));
-    const ci = { dong: col('동'), ho: col('호'), type: col('타입'), struct_opt: col('구조'), color: col('색상'), gonggu: col('공구'), extra_opt: col('부가'), status: col('상태') };
-    if (ci.dong < 0 || ci.ho < 0) throw bad('첫 줄에 「동」, 「호수」 열이 있어야 합니다.');
-    const list = rows.map((r) => ({
-      dong: r[ci.dong], ho: r[ci.ho], type: ci.type >= 0 ? r[ci.type] : undefined, struct_opt: ci.struct_opt >= 0 ? r[ci.struct_opt] : undefined,
-      color: ci.color >= 0 ? r[ci.color] : undefined, gonggu: ci.gonggu >= 0 ? r[ci.gonggu] : undefined, extra_opt: ci.extra_opt >= 0 ? r[ci.extra_opt] : undefined,
-      excluded: ci.status >= 0 ? r[ci.status] === '제외' : undefined,
-    }));
-    const result = upsertUnits(site, list, req.user.id);
-    // 같은 파일에 「물량」 시트가 있으면 함께 넣는다
-    const qws = workbook.getWorksheet('물량');
+    if (!Buffer.isBuffer(req.body) || !req.body.length) throw bad('파일이 비어 있습니다.');
+    const procs = db.all('SELECT * FROM processes WHERE site_id=?', site.id);
+    const existing = new Set(db.all('SELECT dong, ho FROM units WHERE site_id=?', site.id).map((u) => `${u.dong}-${u.ho}`));
+    const c = await UT.checkTemplate(req.body, procs, existing);
+    if (req.query.dry) return res.json({ ok: !c.error_count, errors: c.errors, error_count: c.error_count, summary: c.summary });
+    if (c.error_count) return res.status(400).json({ error: `양식에 틀린 칸이 ${c.error_count}개 있어 넣지 않았습니다.`, code: 'template_errors', errors: c.errors, error_count: c.error_count });
+    const result = upsertUnits(site, c.units, req.user.id);
     let qtyCount = 0;
-    if (qws) {
-      const qr = await X.readSheetRows(req.body, '물량');
-      qtyCount = importQuantities(site, qr.header, qr.rows, req.user.id);
+    if (c.qty.length) {
+      db.tx(() => {
+        for (const q of c.qty) {
+          const u = db.get('SELECT id FROM units WHERE site_id=? AND dong=? AND ho=?', site.id, q.dong, q.ho);
+          if (!u) continue;
+          db.run('INSERT INTO quantities(unit_id,process_id,qty) VALUES(?,?,?) ON CONFLICT(unit_id,process_id) DO UPDATE SET qty=excluded.qty', u.id, q.process_id, q.qty);
+          qtyCount++;
+        }
+        appendEvent(db, { site_id: site.id, type: 'settings', actor_id: req.user.id, payload: { action: 'quantities_import', count: qtyCount }, source: 'web' });
+      });
     }
     res.json({ ...result, quantities: qtyCount });
   }));
 
-  function importQuantities(site, header, rows, actorId) {
-    const procs = db.all('SELECT * FROM processes WHERE site_id=?', site.id);
-    const di = header.findIndex((h) => h.startsWith('동'));
-    const hi = header.findIndex((h) => h.startsWith('호'));
-    const pcols = header.map((h, i) => ({ i, p: procs.find((p) => h.replace(/\(.*\)$/, '').trim() === p.name) })).filter((x) => x.p);
-    let n = 0;
-    db.tx(() => {
-      for (const r of rows) {
-        const u = db.get('SELECT id FROM units WHERE site_id=? AND dong=? AND ho=?', site.id, String(r[di]).replace(/동$/, ''), String(r[hi]).replace(/호$/, ''));
-        if (!u) continue;
-        for (const { i, p } of pcols) {
-          const v = r[i];
-          if (v === '' || v === undefined) continue;
-          const q = Number(String(v).replace(/,/g, ''));
-          if (!Number.isFinite(q) || q < 0) continue;
-          db.run('INSERT INTO quantities(unit_id,process_id,qty) VALUES(?,?,?) ON CONFLICT(unit_id,process_id) DO UPDATE SET qty=excluded.qty', u.id, p.id, q);
-          n++;
-        }
-      }
-      appendEvent(db, { site_id: site.id, type: 'settings', actor_id: actorId, payload: { action: 'quantities_import', count: n }, source: 'web' });
-    });
-    return n;
-  }
 
   // 물량: 타입별 일괄 또는 개별
   app.put('/api/sites/:siteId/quantities', json, wrap((req, res) => {

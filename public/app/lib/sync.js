@@ -180,9 +180,12 @@ async function uploadPhoto(p) {
 }
 
 async function uploadPendingPhotos() {
-  const photos = (await idb.all('photos')).filter((p) => !p.uploaded || (p.thumb && !p.thumb_uploaded));
-  photos.sort((a, b) => a.created_at - b.created_at);
-  for (const p of photos) {
+  // 보낼 사진 번호만 먼저 고르고, 원본은 한 장씩 꺼내 보낸 뒤 바로 놓는다
+  const todo = (await idb.scanMeta('photos')).filter((p) => !p.uploaded || (p.has_thumb_blob && !p.thumb_uploaded));
+  todo.sort((a, b) => a.created_at - b.created_at);
+  for (const m of todo) {
+    const p = await idb.get('photos', m.id);
+    if (!p) continue;
     try {
       await uploadPhoto(p);
     } catch (e) {
@@ -252,7 +255,7 @@ export async function cleanup({ keepDays = 3 } = {}) {
     }
   }
   for (const o of out) if (o.status === 'done' && o.done_at < cutoff) await idb.del('outbox', o.op_id);
-  const photos = await idb.all('photos');
+  const photos = await idb.scanMeta('photos');
   const candidates = photos.filter((p) => p.uploaded && !stillNeeded.has(p.id) && p.created_at < cutoff);
   // 서버에 정말 있는지 확인하고 지운다
   const bySite = new Map();

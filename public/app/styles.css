@@ -576,3 +576,7 @@ p a[href], .muted a[href] { text-decoration: underline; text-underline-offset: 2
 .subnav a { flex: none; padding: 8px 16px; min-height: 44px; display: flex; align-items: center; border-radius: 9px; font-weight: 600; color: var(--ink-3); white-space: nowrap; }
 .subnav a.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
 .row-center a, .row-center .link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+.how-seg { margin: 6px 0 12px; }
+.steps { margin: 4px 0 8px; padding-left: 22px; line-height: 1.6; }
+.steps li { margin: 8px 0; }
+.steps li > div { margin-top: 6px; }

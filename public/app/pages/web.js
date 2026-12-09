@@ -650,14 +650,6 @@ export function UnitsConfigPage({ siteId }) {
     toast(`세대 ${r.added}개를 만들고 ${r.updated}개를 고쳤습니다.`, 'ok');
     q.reload(true);
   });
-  const importXlsx = (e) => run(async () => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const r = await api('POST', `/api/sites/${siteId}/units/import`, file, { headers: { 'content-type': 'application/octet-stream' }, timeout: 120000 });
-    toast(`가져왔습니다: 새 세대 ${r.added}, 고친 세대 ${r.updated}, 물량 ${r.quantities}칸`, 'ok', 5000);
-    e.target.value = '';
-    q.reload(true);
-  });
   const editUnit = (u) => run(async () => {
     const r = await openSheet((close) => html`<${UnitEditSheet} u=${u} processes=${processes} qmap=${qmap} naSet=${naSet} close=${close} />`);
     if (!r) return;
@@ -668,11 +660,8 @@ export function UnitsConfigPage({ siteId }) {
     q.reload(true);
   });
   return html`<${WebLayout} siteId=${siteId} active="setup-units">
-    <div class="row-between"><h1>세대 구성 · 물량 <small class="muted">${units.length}세대</small></h1>
-      <div class="btns"><button class="btn" onClick=${() => download(`/api/sites/${siteId}/units.xlsx`, '세대구성.xlsx').catch((e) => toast(e.message, 'bad'))}>엑셀 내려받기</button>
-        <label class="btn">엑셀 가져오기<input type="file" accept=".xlsx" hidden onChange=${importXlsx} /></label></div></div>
-    <${OptionImport} siteId=${siteId} onDone=${() => { q.reload(true); setQtick((t) => t + 1); }} />
-    <p class="muted small">「엑셀 내려받기」 파일(세대 구성 + 물량 시트)을 고쳐서 「엑셀 가져오기」로 다시 넣을 수도 있습니다.</p>
+    <h1>세대 구성 · 물량 <small class="muted">${units.length}세대</small></h1>
+    <${UnitsIn} siteId=${siteId} onDone=${() => { q.reload(true); setQtick((t) => t + 1); }} />
     <section class="card"><h2>한꺼번에 만들기</h2>
       <div class="form-grid">
         <label class="field"><span>동 (쉼표로)</span><input value=${g.dongs} placeholder="101, 102, 103" onInput=${(e) => setG({ ...g, dongs: e.target.value })} /></label>
@@ -693,6 +682,60 @@ export function UnitsConfigPage({ siteId }) {
       ${shown.length > 600 ? html`<div class="muted small">처음 600세대만 보입니다. 동을 고르거나 검색하세요.</div>` : null}
     </section>
   </${WebLayout}>`;
+}
+
+// 세대 넣기 두 가지: ① 받은 옵션표·골구도를 그대로 자동으로 읽기 ② 표준 양식에 맞춰 채워서 넣기
+function UnitsIn({ siteId, onDone }) {
+  const [how, setHow] = useState(() => { try { return localStorage.getItem('unitsIn') || 'auto'; } catch { return 'auto'; } });
+  const pick = (v) => { setHow(v); try { localStorage.setItem('unitsIn', v); } catch { /* 무시 */ } };
+  return html`<div class="seg how-seg" role="group" aria-label="세대 넣는 방법">
+      <button class=${how === 'auto' ? 'on' : ''} aria-pressed=${how === 'auto'} onClick=${() => pick('auto')}>① 받은 옵션표·골구도 그대로</button>
+      <button class=${how === 'tpl' ? 'on' : ''} aria-pressed=${how === 'tpl'} onClick=${() => pick('tpl')}>② 표준 양식에 맞춰 넣기</button>
+    </div>
+    ${how === 'auto' ? html`<${OptionImport} siteId=${siteId} onDone=${onDone} />` : html`<${TemplateImport} siteId=${siteId} onDone=${onDone} />`}`;
+}
+
+// 표준 양식: 내려받기 → 채우기 → 검사(틀린 칸을 줄·열로 짚어 줌) → 넣기
+function TemplateImport({ siteId, onDone }) {
+  const [file, setFile] = useState(null);
+  const [chk, setChk] = useState(null);
+  const [busy, run] = useBusy();
+  const send = (f, dry) => api('POST', `/api/sites/${siteId}/units/import${dry ? '?dry=1' : ''}`, f, { headers: { 'content-type': 'application/octet-stream' }, timeout: 120000 });
+  const pickFile = (e) => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    setFile(f); setChk(null);
+    run(async () => setChk(await send(f, true)));
+  };
+  const doImport = () => run(async () => {
+    const r = await send(file, false);
+    toast(`표준 양식을 넣었습니다: 새 세대 ${r.added}, 고친 세대 ${r.updated}${r.quantities ? `, 물량 ${r.quantities}칸` : ''}`, 'ok', 6000);
+    setFile(null); setChk(null);
+    onDone?.();
+  });
+  const s = chk?.summary;
+  return html`<section class="card"><h2>표준 양식에 맞춰 넣기</h2>
+    <ol class="steps">
+      <li><b>양식 내려받기</b> — 지금 세대가 있으면 채워진 채로 받습니다(고쳐서 다시 넣기).
+        <div><button class="btn sm" onClick=${() => download(`/api/sites/${siteId}/units.xlsx`, '세대구성_표준양식.xlsx').catch((e) => toast(e.message, 'bad'))}>표준 양식 내려받기</button></div></li>
+      <li><b>채우기</b> — 「세대 구성」 시트에 한 줄에 한 세대(동·호수 꼭). 면적 정산이면 「물량」 시트도. 첫 줄 제목은 그대로.</li>
+      <li><b>넣기</b> — 먼저 검사하고, 틀린 칸이 있으면 어디가 틀렸는지 보여 드립니다. 하나라도 틀리면 넣지 않습니다.
+        <div><label class="btn sm primary">${file ? '다른 파일' : '채운 양식 고르기'}<input type="file" accept=".xlsx" hidden onChange=${pickFile} /></label></div></li>
+    </ol>
+    ${file && !chk ? html`<${Loading} text=${`${file.name} 검사 중`} />` : null}
+    ${chk && chk.error_count ? html`<div class="banner warn" role="alert"><b>틀린 칸 ${chk.error_count}개</b> — 고친 뒤 다시 골라 주세요. 아무것도 넣지 않았습니다.</div>
+      <div class="tbl-scroll" tabindex="0" role="region" aria-label="틀린 칸 목록"><table class="tbl compact"><thead><tr><th>시트</th><th>줄</th><th>칸</th><th>무엇이 틀렸나</th><th>적힌 값</th></tr></thead>
+        <tbody>${chk.errors.slice(0, 200).map((x) => html`<tr><td>${x.sheet}</td><td>${x.row || ''}</td><td>${x.col}</td><td>${x.why}</td><td>${x.value}</td></tr>`)}</tbody></table></div>` : null}
+    ${chk && !chk.error_count ? html`<div class="banner"><b>검사 통과</b> · ${file.name}</div>
+      <div class="kv"><span>세대</span><b>${s.units}세대 (새로 ${s.added} · 고침 ${s.updated}${s.excluded ? ` · 제외 ${s.excluded}` : ''})</b></div>
+      <div class="kv"><span>동</span><b class="small">${s.dongs.length}개 · ${s.dongs.slice(0, 15).join(', ')}${s.dongs.length > 15 ? ' …' : ''}</b></div>
+      ${s.types.length ? html`<div class="kv"><span>타입</span><b class="small">${s.types.join(', ')}</b></div>` : null}
+      ${s.qty_cells ? html`<div class="kv"><span>물량</span><b>${s.qty_cells}칸</b></div>` : null}
+      <div class="btns"><button class="btn primary" disabled=${busy} onClick=${doImport}>${s.units}세대 넣기</button>
+        <button class="btn ghost" onClick=${() => { setFile(null); setChk(null); }}>취소</button>
+        <span class="muted small">이미 있는 세대는 양식 내용으로 고치고, 기록·사진은 그대로 둡니다.</span></div>` : null}
+  </section>`;
 }
 
 // 옵션표 가져오기: 회사마다 다른 양식을 자동으로 읽고, 열·공구를 확인한 뒤 넣는다

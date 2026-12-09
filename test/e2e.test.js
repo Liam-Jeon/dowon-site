@@ -111,6 +111,52 @@ test('작업자: 전파 없이 완료 → 앱 다시 열어도 보관됨 → 전
   await page.waitForFunction(() => !document.querySelector('.syncbar'), null, { timeout: 30000 });
 });
 
+const MANY = ['kitchen-white.jpg', 'kitchen-gray.jpg', 'kitchen-carcass.jpg'].map((f) => path.join(ROOT, 'scripts/demo-photos', f));
+test('작업자: 전파 없이 사진 30장(10세대) → 앱 다시 열어도 그대로 → 전파 오면 전부 올라감, 메모리 안정', async () => {
+  const { ctx, page } = await open('작업자-사진많이');
+  await pinLogin(page, link('김작업'), '0201');
+  await page.getByText('내 할 일').waitFor();
+  const sid = page.url().split('/')[4];
+  const boot = await page.evaluate(async (s) => (await fetch(`/api/sites/${s}/bootstrap`)).json(), sid);
+  const yang = boot.processes.find((p) => p.name === '양중').id;
+  const done = new Set(boot.ups.filter((u) => u[1] === yang && u[2] > 0).map((u) => u[0]));
+  const targets = boot.units.filter((u) => !done.has(u[0]) && !u[6]).slice(-10).map((u) => u[0]);
+  await page.goto(page.url() + '/board');
+  await page.locator('.cell').first().waitFor();
+  await page.waitForTimeout(1000);
+  const cdp = await ctx.newCDPSession(page);
+  const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); const m = await cdp.send('Performance.getMetrics'); return m.metrics.find((x) => x.name === 'JSHeapUsedSize').value / 1048576; };
+  await cdp.send('Performance.enable');
+  const heap0 = await heap();
+  await ctx.setOffline(true);
+  for (const uid of targets) {
+    await page.goto(`${BASE}/s/${sid}/u/${uid}?p=${yang}`);
+    for (let k = 1; k <= 3; k++) {
+      await page.locator('input[type=file][capture]').evaluate((el) => { el.value = ''; });
+      await page.locator('input[type=file][capture]').setInputFiles(MANY[k - 1]);
+      await page.getByText(`한 장 더 (${k}장)`).waitFor({ timeout: 20000 });
+    }
+    await page.locator('.actionbar .btn', { hasText: '완료' }).click();
+    await page.getByRole('button', { name: '보내기' }).click();
+    await page.locator('.toast', { hasText: '완료 보관' }).first().waitFor();
+  }
+  const heapOffline = await heap();
+  await page.reload(); // 앱을 껐다 켬 (전파 없음)
+  await page.locator('.syncbar').waitFor({ timeout: 15000 });
+  assert.match(await page.locator('.syncbar').innerText(), /보관 10건/);
+  await ctx.setOffline(false);
+  await page.waitForFunction(() => !document.querySelector('.syncbar'), null, { timeout: 120000 });
+  const heapAfter = await heap();
+  for (const uid of targets) {
+    const d = await page.evaluate(async ([s, u]) => (await fetch(`/api/sites/${s}/units/${u}`)).json(), [sid, uid]);
+    const it = d.items.find((x) => x.process_id === yang);
+    assert.equal(it.status, 1, '완료가 서버에 반영');
+    assert.equal(it.photos.length, 3, '사진 3장이 모두 올라감');
+  }
+  console.log(`    JS 메모리: 시작 ${heap0.toFixed(1)}MB → 사진 30장 보관 ${heapOffline.toFixed(1)}MB → 전송 뒤 ${heapAfter.toFixed(1)}MB`);
+  assert.ok(heapAfter < heap0 + 40, '사진을 보낸 뒤 메모리가 크게 늘지 않아야 함');
+});
+
 test('관리자: 처리 목록 → 배분 확인 후 확정, 작업지시 올리기', async () => {
   const { page } = await open('관리자');
   await pinLogin(page, link('박관리'), '0301');

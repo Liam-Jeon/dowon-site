@@ -80,6 +80,27 @@ export async function all(store, indexName, value) {
   return req(indexName ? s.index(indexName).getAll(value) : s.getAll());
 }
 
+// 한 건씩 훑으며 작은 정보만 모은다 (사진 원본을 한꺼번에 메모리에 올리지 않게 — 사진이 수백 장이어도 폰이 버티도록)
+const HEAVY = ['blob', 'thumb'];
+export async function scanMeta(store) {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const out = [];
+    const r = db.transaction(store).objectStore(store).openCursor();
+    r.onsuccess = () => {
+      const c = r.result;
+      if (!c) { resolve(out); return; }
+      const v = c.value;
+      const m = {};
+      for (const k in v) if (!HEAVY.includes(k)) m[k] = v[k];
+      if (v && v.thumb) m.has_thumb_blob = true;
+      out.push(m);
+      c.continue();
+    };
+    r.onerror = () => reject(r.error);
+  });
+}
+
 export async function keys(store) {
   const db = await open();
   return req(db.transaction(store).objectStore(store).getAllKeys());

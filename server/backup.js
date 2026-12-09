@@ -67,10 +67,13 @@ export class Backup {
     for (const f of files) if (!keepSet.has(f)) fs.unlinkSync(path.join(dir, f));
   }
 
-  // 사진은 지워지지 않으므로 새 파일만 복사하면 된다
+  // 사진은 지워지거나 바뀌지 않으므로 새 파일만 백업하면 된다.
+  // 같은 디스크면 「하드 링크」: 디스크를 더 쓰지 않고 순식간에 끝나며, 원본 파일이 실수로 지워져도 백업 쪽은 남는다.
+  // 다른 디스크(BACKUP_DIR)면 복사.
   mirrorPhotos() {
     const dst = path.join(this.backupDir, 'photos');
     let copied = 0;
+    let canLink = true;
     const walk = (rel) => {
       const src = path.join(this.photoRoot, rel);
       for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
@@ -81,8 +84,15 @@ export class Backup {
           const to = path.join(dst, r);
           if (!fs.existsSync(to)) {
             fs.mkdirSync(path.dirname(to), { recursive: true });
-            fs.copyFileSync(path.join(this.photoRoot, r), to + '.part');
-            fs.renameSync(to + '.part', to);
+            const from = path.join(this.photoRoot, r);
+            let linked = false;
+            if (canLink) {
+              try { fs.linkSync(from, to); linked = true; } catch (e) { if (e.code === 'EXDEV' || e.code === 'EPERM' || e.code === 'ENOTSUP') canLink = false; else if (e.code !== 'EEXIST') throw e; else linked = true; }
+            }
+            if (!linked) {
+              fs.copyFileSync(from, to + '.part');
+              fs.renameSync(to + '.part', to);
+            }
             copied++;
           }
         }

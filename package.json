@@ -11,7 +11,8 @@
     "seed": "node scripts/seed-demo.js",
     "restore": "node scripts/restore.js",
     "backup": "node scripts/backup-now.js",
-    "test:ux": "node test/ux/run.mjs"
+    "test:ux": "node test/ux/run.mjs",
+    "test:load": "node test/load/stress.mjs"
   },
   "author": "",
   "license": "UNLICENSED",

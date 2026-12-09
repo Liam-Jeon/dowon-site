@@ -20,7 +20,7 @@ const check = integrityCheck(db);
 console.log(`[start] DB ${dbFile} 무결성: ${check.ok ? '정상' : '문제 있음 ' + JSON.stringify(check.detail)}`);
 
 const store = new PhotoStore(path.join(DATA_DIR, 'photos'));
-store.cleanTmp();
+store.cleanTmp(0); // 지난번에 갑자기 꺼지며 남은 반쪽 임시 파일 (서버는 하나뿐이라 지금 쓰는 것 없음)
 const backup = process.env.BACKUP === 'off' ? null : new Backup({
   db, dataDir: DATA_DIR, photoRoot: path.join(DATA_DIR, 'photos'),
   backupDir: process.env.BACKUP_DIR ? path.resolve(process.env.BACKUP_DIR) : undefined,
