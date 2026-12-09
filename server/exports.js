@@ -42,7 +42,7 @@ function titleRows(ws, site, title, extra = []) {
   ws.getCell('A1').font = { bold: true, size: 14 };
   ws.getCell('A2').value = DISCLAIMER;
   ws.getCell('A2').font = { color: { argb: 'FF9A3412' } };
-  ws.getCell('A3').value = `생성 시각 ${kstDateTime()} · DOWON 현장관리`;
+  ws.getCell('A3').value = `생성 시각 ${kstDateTime()} · 세대체크`;
   extra.forEach((t, i) => { ws.getCell(`A${4 + i}`).value = t; });
   return 5 + extra.length;
 }
@@ -51,7 +51,7 @@ export async function payrollWorkbook(db, site, from, to) {
   const data = payroll(db, site, { from, to });
   const names = nameMap(db, site.id);
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'DOWON 현장관리';
+  wb.creator = '세대체크';
   wb.created = new Date();
   const byUnit = data.basis === 'unit';
   const U = byUnit ? '세대' : 'm²';
@@ -321,7 +321,7 @@ export async function contractWorkbook(db, site, from, to) {
   const head = (ws, title, extra = []) => {
     ws.getCell('A1').value = `${site.name} · ${title}`;
     ws.getCell('A1').font = { bold: true, size: 14 };
-    ws.getCell('A2').value = `기간 ${from} ~ ${to} (확정일 기준) · 생성 ${kstDateTime()} · DOWON 현장관리`;
+    ws.getCell('A2').value = `기간 ${from} ~ ${to} (확정일 기준) · 생성 ${kstDateTime()} · 세대체크`;
     extra.forEach((t, i) => { ws.getCell(`A${3 + i}`).value = t; });
     return 4 + extra.length;
   };

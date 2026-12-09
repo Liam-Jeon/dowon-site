@@ -21,7 +21,7 @@ function iosChanged() { iosSubs.forEach((f) => f(iosPending.length)); }
 
 function fileName(lines, ms) {
   const t = kstStamp(ms).replace(/[-: ]/g, (m) => (m === ' ' ? '_' : ''));
-  return `DOWON_${(lines[0] || '현장').replace(/[\\/:*?"<>|·\s]+/g, '_')}_${t}.jpg`.replace(/_+/g, '_');
+  return `세대체크_${(lines[0] || '현장').replace(/[\\/:*?"<>|·\s]+/g, '_')}_${t}.jpg`.replace(/_+/g, '_');
 }
 
 // 찍은 사진을 폰 갤러리(사진 앱)에 저장

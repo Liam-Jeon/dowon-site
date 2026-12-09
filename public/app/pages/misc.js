@@ -138,7 +138,7 @@ export function SyncPage({ siteId }) {
     const blob = await exportOutbox();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `DOWON_폰보관함_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `세대체크_폰보관함_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
   })}>보관함을 파일로 꺼내기 (끝내 보낼 수 없을 때)</button>
       <div class="muted small">「파일로 꺼내기」는 기록과 사진을 한 파일로 저장합니다. 현장소장에게 전달하면 그대로 복구할 수 있습니다.</div>

@@ -1,18 +1,18 @@
 {
-  "name": "DOWON 현장관리",
-  "short_name": "DOWON 현장",
+  "name": "세대체크",
+  "short_name": "세대체크",
   "description": "마감공사 현장의 작업 완료, 검수, 인건비 근거를 한 흐름으로 기록",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#ffffff",
-  "theme_color": "#14248f",
+  "theme_color": "#1f5bff",
   "lang": "ko",
   "icons": [
     { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }

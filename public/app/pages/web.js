@@ -44,7 +44,7 @@ export function WebLayout({ siteId, active, children }) {
   const badge = (k) => (k === 'members' && site?.join_pending ? html` <b class="nav-badge">${site.join_pending}</b>` : null);
   return html`<div class="web">
     <aside class="side">
-      <div class="brand">DOWON 현장관리</div>
+      <div class="brand">세대체크</div>
       ${me?.user?.is_master ? html`<${Link} class="side-all" to="/w">← 전체 현장</${Link}>` : null}
       <select class="site-sel" aria-label="현장 고르기" value=${siteId} onChange=${(e) => navigate(`/w/${e.target.value}/dashboard`)}>
         ${(me?.sites || []).filter((s) => s.role !== 'worker').map((s) => html`<option value=${s.id}>${s.name}</option>`)}
@@ -79,7 +79,7 @@ export function OverviewPage() {
     toast('현장을 개설했습니다. 「현장 준비」 순서대로 채워 주세요.', 'ok', 5000);
     navigate(`/w/${r.id}/dashboard`);
   });
-  return html`<div class="web"><aside class="side"><div class="brand">DOWON 현장관리</div>
+  return html`<div class="web"><aside class="side"><div class="brand">세대체크</div>
       <nav><${Link} class="on" to="/w">전체 현장</${Link}><${Link} to="/w/users">전체 회원</${Link}></nav>
       <div class="side-foot"><${Link} to="/account">내 정보</${Link}><a href="#" onClick=${(e) => { e.preventDefault(); logout(); }}>로그아웃</a><div class="muted small">${me?.user?.name} · 마스터</div></div></aside>
     <main class="main">
@@ -1176,7 +1176,7 @@ export function UsersPage() {
     if (only === 'manager') return u.sites.some((s) => s.status === 'active' && s.role !== 'worker');
     return true;
   });
-  return html`<div class="web"><aside class="side"><div class="brand">DOWON 현장관리</div>
+  return html`<div class="web"><aside class="side"><div class="brand">세대체크</div>
       <nav><${Link} to="/w">전체 현장</${Link}><${Link} class="on" to="/w/users">전체 회원</${Link}></nav>
       <div class="side-foot"><${Link} to="/account">내 정보</${Link}><a href="#" onClick=${(e) => { e.preventDefault(); logout(); }}>로그아웃</a><div class="muted small">${me?.user?.name} · 마스터</div></div></aside>
     <main class="main">

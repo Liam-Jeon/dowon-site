@@ -47,7 +47,7 @@ export async function templateWorkbook(db, site) {
   const g = wb.addWorksheet('안내');
   g.columns = [{ width: 14 }, { width: 70 }];
   const lines = [
-    ['DOWON 세대 구성 표준 양식', ''],
+    ['세대체크 세대 구성 표준 양식', ''],
     ['', ''],
     ['순서', '① 「세대 구성」 시트에 한 줄에 한 세대씩 적기 → ② (면적 정산이면) 「물량」 시트에 공정별 물량 → ③ 저장 → 앱 「표준 양식으로 넣기」'],
     ['꼭 지킬 것', '첫 줄(파란 제목)은 지우거나 바꾸지 마세요. 시트 이름도 그대로 두세요.'],

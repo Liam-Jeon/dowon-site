@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DOWON 현장관리 — 무료 서버(오라클 클라우드 Always Free 등 우분투) 한 번에 설치
+# 세대체크 — 무료 서버(오라클 클라우드 Always Free 등 우분투) 한 번에 설치
 #
 #   curl -fsSL https://raw.githubusercontent.com/<계정>/<저장소>/main/deploy/install.sh | sudo REPO=https://github.com/<계정>/<저장소>.git bash
 #
@@ -75,7 +75,7 @@ echo "주소: https://$DOMAIN"
 say "6/7 서비스 등록 (재부팅해도 자동 시작)"
 cat > /etc/systemd/system/dowon.service <<EOF
 [Unit]
-Description=DOWON 현장관리
+Description=세대체크
 After=network-online.target
 Wants=network-online.target
 

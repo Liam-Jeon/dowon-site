@@ -296,7 +296,7 @@ export async function exportOutbox() {
   const toB64 = (b) => new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsDataURL(b); });
   const me = (await idb.cacheGet('me').catch(() => null))?.v?.user || null;
   const data = {
-    exported_at: new Date().toISOString(), app: 'DOWON 현장관리', user: me ? { id: me.id, name: me.name, phone: me.phone } : null, outbox: out,
+    exported_at: new Date().toISOString(), app: '세대체크', user: me ? { id: me.id, name: me.name, phone: me.phone } : null, outbox: out,
     photos: await Promise.all(photos.map(async (p) => ({ ...p, blob: await toB64(asBlob(p.blob)), thumb: undefined }))),
   };
   return new Blob([JSON.stringify(data)], { type: 'application/json' });

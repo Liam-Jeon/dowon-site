@@ -52,7 +52,7 @@ export function HomePage({ siteId }) {
   return html`<div class="page home">
     <${SyncBar} siteId=${siteId} />
     <header class="top">
-      <div class="brand small">DOWON 현장관리</div>
+      <div class="brand small">세대체크</div>
       <div class="top-row"><div>
         <h1>${site?.name || '현장'}</h1>
         <div class="sub">${me?.sites?.length > 1 ? html`<${Link} to="/sites">현장 바꾸기</${Link}> · ` : null}${me?.user?.name} 님 · ${isManager ? '현장소장' : '작업자'} · ${fmtDate(data.today)} ${'일월화수목금토'[new Date(data.today).getDay()]}요일</div>
@@ -250,7 +250,7 @@ export function SitesPage() {
     setTick((t) => t + 1);
   });
   return html`<div class="page">
-    <header class="top"><div class="brand small">DOWON 현장관리</div><h1>현장 고르기</h1><div class="sub">${me.user.name} 님</div></header>
+    <header class="top"><div class="brand small">세대체크</div><h1>현장 고르기</h1><div class="sub">${me.user.name} 님</div></header>
     ${me.sites.map((s) => html`<${Link} class="navcard" to=${s.role === 'master' || s.role === 'admin' || (isDesktop() && s.role === 'manager') ? `/w/${s.id}/dashboard` : `/s/${s.id}`}>
       <b>${s.name}</b><span>${s.trade} · ${ROLE_LABEL[s.role]}${s.join_pending ? html` · <b class="tx-bad">가입 요청 ${s.join_pending}</b>` : ''}</span></${Link}>`)}
     ${(me.pending || []).length ? html`<section><h2>승인 기다리는 중</h2>

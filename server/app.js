@@ -1161,7 +1161,7 @@ export function createApp({ db, store, backup, config = {} }) {
     requireMaster(req);
     if (!backup) throw bad('백업이 꺼져 있습니다.');
     res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', X.contentDisposition(`DOWON_전체백업_${kstDate()}.zip`));
+    res.setHeader('Content-Disposition', X.contentDisposition(`세대체크_전체백업_${kstDate()}.zip`));
     backup.streamFullZip(res);
   }));
 

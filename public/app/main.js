@@ -36,7 +36,7 @@ function App() {
       navigate(tok ? `/i/${tok}` : '/login', { replace: true });
     });
   }, []);
-  if (!boot.ready) return html`<${Loading} text="DOWON 현장관리" />`;
+  if (!boot.ready) return html`<${Loading} text="세대체크" />`;
   const me = getMe();
   const r = (pattern) => match(pattern, path);
   let m;

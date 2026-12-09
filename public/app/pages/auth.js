@@ -18,7 +18,7 @@ export function SetupPage() {
   };
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return html`<div class="auth">
-    <div class="brand">DOWON 현장관리</div>
+    <div class="brand">세대체크</div>
     <h1>처음 설정</h1>
     <p class="muted">현장을 개설하고 운영할 마스터 계정을 만듭니다. 이 화면은 처음 한 번만 나옵니다.</p>
     <form onSubmit=${submit} class="stack">
@@ -41,7 +41,7 @@ export function WelcomePage() {
     navigate(`/join/${c}`);
   };
   return html`<div class="auth welcome">
-    <div class="hero"><div class="logo" aria-hidden="true">DW</div><h1>DOWON 현장관리</h1>
+    <div class="hero"><img class="logo" src="/icons/icon.svg" alt="" aria-hidden="true" /><h1>세대체크</h1>
       <p class="muted">세대별 작업 완료 → 검수 → 확정 → 정산을 폰 하나로</p></div>
     <div class="stack">
       <${Link} class="btn big primary block" to="/login">로그인</${Link}>
@@ -86,7 +86,7 @@ export function LoginPage({ googleClientId }) {
   }, [googleClientId]);
   return html`<div class="auth">
     <${Link} class="back" to="/welcome">← 처음 화면</${Link}>
-    <div class="brand">DOWON 현장관리</div>
+    <div class="brand">세대체크</div>
     <h1>로그인</h1>
     ${googleClientId ? html`<div id="gbtn" class="gbtn"></div><div class="or">또는</div>` : null}
     <form onSubmit=${submit} class="stack">
@@ -134,7 +134,7 @@ export function SignupPage() {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return html`<div class="auth">
     <${Link} class="back" to=${join ? `/join/${join}` : '/welcome'}>← ${join ? '현장 참여' : '처음 화면'}</${Link}>
-    <div class="brand">DOWON 현장관리</div>
+    <div class="brand">세대체크</div>
     <h1>회원가입</h1>
     <p class="muted">한 번만 가입하면 여러 현장에서 같은 계정으로 씁니다.${join ? ' 가입하면 바로 현장 참여 요청이 갑니다.' : ''}</p>
     <form onSubmit=${submit} class="stack">
@@ -186,11 +186,11 @@ export function InvitePage({ token }) {
       }
     }
   };
-  if (err) return html`<div class="auth"><div class="brand">DOWON 현장관리</div><div class="card error-box">${err.message}</div></div>`;
+  if (err) return html`<div class="auth"><div class="brand">세대체크</div><div class="card error-box">${err.message}</div></div>`;
   if (!info) return html`<${Loading} />`;
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'];
   return html`<div class="auth pinpage">
-    <div class="brand">DOWON 현장관리</div>
+    <div class="brand">세대체크</div>
     <h1>${info.site_name}</h1>
     <div class="muted">${info.trade}</div>
     <div class="card who"><b>${info.name} 님</b><div class="muted small">${{ worker: '작업자', manager: '현장소장', admin: '관리자' }[info.role] || ''}</div></div>
@@ -258,11 +258,11 @@ export function JoinPage({ code }) {
       }
     });
   };
-  if (err) return html`<div class="auth"><div class="brand">DOWON 현장관리</div><div class="card error-box">${err.message}</div></div>`;
+  if (err) return html`<div class="auth"><div class="brand">세대체크</div><div class="card error-box">${err.message}</div></div>`;
   if (!site || me === undefined) return html`<${Loading} />`;
   const here = `/join/${code}`;
   return html`<div class="auth">
-    <div class="brand">DOWON 현장관리</div>
+    <div class="brand">세대체크</div>
     <h1>${site.site_name}</h1>
     <div class="muted">${site.trade} · 현장 참여</div>
     ${pending ? html`<div class="card"><b>가입 요청을 보냈습니다</b><p class="muted">현장소장이나 마스터가 승인하면 이 화면이 자동으로 넘어갑니다. 화면을 닫아도 다시 이 링크를 열면 이어집니다.</p><div class="spinner" /></div>`

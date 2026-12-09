@@ -9,7 +9,7 @@ const FILES = [
   '/app/components/grid.js', '/app/components/alloc.js', '/app/components/camera.js', '/app/components/wotrack.js', '/app/components/members.js',
   '/app/pages/auth.js', '/app/pages/home.js', '/app/pages/board.js', '/app/pages/unit.js', '/app/pages/workorder.js', '/app/pages/misc.js', '/app/pages/web.js',
   '/vendor/preact.mjs', '/vendor/hooks.mjs', '/vendor/htm.mjs',
-  '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png',
+  '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {

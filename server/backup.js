@@ -138,7 +138,7 @@ export function integrityCheck(db) {
   return { ok, detail: ok ? 'ok' : r.slice(0, 5) };
 }
 
-const RESTORE_README = `DOWON 현장관리 전체 백업
+const RESTORE_README = `세대체크 전체 백업
 
 1. 서버를 멈춥니다.
 2. 데이터 폴더(기본 ./data)의 dowon.sqlite 를 이 ZIP 의 dowon.sqlite 로 바꿉니다.

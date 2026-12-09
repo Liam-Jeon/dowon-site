@@ -1,6 +1,6 @@
 # /etc/systemd/system/dowon.service  →  systemctl enable --now dowon
 [Unit]
-Description=DOWON 현장관리
+Description=세대체크
 After=network.target
 
 [Service]

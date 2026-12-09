@@ -1,4 +1,4 @@
-/* DOWON 현장관리 디자인
+/* 세대체크 디자인
    참고한 원칙: Apple HIG(큰 제목·넓은 여백·아래 탭·시트), 국내 금융 앱의 단순한 카드형 화면,
    현장 사용(햇빛 아래 대비 4.5:1 이상, 장갑 낀 손가락 44px 이상). 글꼴: Pretendard (OFL). */
 :root {
@@ -163,7 +163,7 @@ td.btns { justify-content: flex-end; white-space: nowrap; }
 .or { text-align: center; color: var(--ink-3); margin: 10px 0; }
 .gbtn { display: flex; justify-content: center; margin: 16px 0; }
 .welcome .hero { text-align: center; padding: 36px 0 10px; }
-.welcome .hero .logo, .hero .logo { width: 72px; height: 72px; border-radius: 22px; background: linear-gradient(145deg, #3a66f0, #1d3fb8); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 850; font-size: 26px; letter-spacing: -0.02em; box-shadow: 0 10px 24px rgba(35, 80, 224, .28); }
+.welcome .hero .logo, .hero .logo { width: 72px; height: 72px; border-radius: 22px; display: inline-block; box-shadow: 0 10px 24px rgba(31, 91, 255, .28); }
 .welcome .hero h1 { margin: 18px 0 6px; font-size: 30px; }
 .welcome .stack { margin: 24px 0; }
 .welcome .hero p, .hero .sub { word-break: keep-all; text-wrap: balance; font-size: 16px; }

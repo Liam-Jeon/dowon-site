@@ -17,7 +17,7 @@ const now = Date.now();
 let master = db.get('SELECT * FROM users WHERE is_master=1 ORDER BY created_at LIMIT 1');
 if (!master) {
   const id = uid('u_');
-  db.run('INSERT INTO users(id,name,email,password_hash,is_master,created_at) VALUES(?,?,?,?,1,?)', id, '도원 마스터', 'demo@dowon.kr', hashPassword('dowon1234'), now);
+  db.run('INSERT INTO users(id,name,email,password_hash,is_master,created_at) VALUES(?,?,?,?,1,?)', id, '마스터', 'demo@dowon.kr', hashPassword('dowon1234'), now);
   master = db.get('SELECT * FROM users WHERE id=?', id);
   console.log('마스터 계정: demo@dowon.kr / dowon1234');
 }

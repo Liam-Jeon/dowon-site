@@ -1,0 +1,32 @@
+<title>세대체크 체험판</title>
+<meta name="claude:search" content="세대체크 현장관리 앱의 체험판. 작업자·현장소장·마스터 계정을 위쪽 단추로 바꿔 가며 로그인된 상태로 공사현황판, 세대 완료와 사진, 검수와 확정, 작업지시, 정산 화면을 직접 눌러 볼 수 있다. 폰 화면과 PC 화면을 바꿔 볼 수 있다. 앱 데모, 프로토타입, 시연판.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+/*APP_CSS*/
+</style>
+<style>
+#demo-bar{position:relative;z-index:50;background:#10131a;color:#fff;font:14px/1.3 "Noto Sans KR",system-ui,sans-serif;padding:8px max(16px,env(safe-area-inset-left,0px)) 8px max(16px,env(safe-area-inset-right,0px));padding-top:calc(8px + env(safe-area-inset-top,0px))}
+#demo-bar .db-in{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;max-width:1240px;margin:0 auto}
+#demo-bar .db-t{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800;white-space:nowrap}
+#demo-bar .db-t img{width:24px;height:24px;border-radius:6px}
+#demo-bar .db-who,#demo-bar .db-view{display:flex;flex-wrap:wrap;gap:6px}
+#demo-bar button{font:inherit;color:#fff;background:#232836;border:1px solid #39404f;border-radius:10px;min-height:40px;padding:4px 12px;cursor:pointer;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}
+#demo-bar button small{font-size:12px;opacity:.75}
+#demo-bar button[aria-pressed=true]{background:#1f5bff;border-color:#1f5bff}
+#demo-bar button:focus-visible{outline:2px solid #9db8ff;outline-offset:2px}
+#demo-bar .db-view{margin-left:auto}
+#demo-bar .db-reset{background:transparent}
+@media (max-width:520px){#demo-bar .db-view{display:none}#demo-bar .db-t{flex:1}#demo-bar .db-reset{order:1;min-height:36px}#demo-bar .db-who{order:2;width:100%}#demo-bar .db-who button{flex:1;min-height:44px;padding:4px 6px}}
+#demo-note{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:9999;background:#10131a;color:#fff;padding:10px 16px;border-radius:12px;font:14px "Noto Sans KR",sans-serif;max-width:calc(100% - 32px)}
+#demo-boot{padding:48px 16px;text-align:center;font:16px "Noto Sans KR",sans-serif;color:#555}
+body[data-view=phone]{background:#dfe3ea}
+body[data-view=phone] #app-frame{width:min(410px,100%);height:min(860px,calc(100dvh - 92px));margin:16px auto 24px;transform:translateZ(0);overflow:auto;border-radius:34px;border:10px solid #10131a;background:var(--bg,#f2f4f7);box-shadow:0 20px 50px rgba(16,19,26,.25)}
+@media (max-width:520px){body[data-view=phone] #app-frame{width:100%;height:auto;margin:0;border:0;border-radius:0;transform:none;overflow:visible;box-shadow:none}}
+</style>
+<div id="demo-bar"><div class="db-in"><b class="db-t">세대체크 체험판</b></div></div>
+<div id="app-frame"><div id="app"><div id="demo-boot">세대체크 체험판을 여는 중…</div></div></div>
+<div id="demo-note" hidden role="status"></div>
+<script>/*SEED*/</script>
+<script>/*BUNDLE*/</script>

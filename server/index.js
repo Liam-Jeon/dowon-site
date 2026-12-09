@@ -39,7 +39,7 @@ const app = createApp({
 });
 
 const server = app.listen(PORT, HOST, () => {
-  console.log(`[start] DOWON 현장관리  http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
+  console.log(`[start] 세대체크  http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`);
 });
 server.requestTimeout = 10 * 60 * 1000; // 큰 ZIP 내려받기
 server.headersTimeout = 65 * 1000;
